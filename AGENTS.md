@@ -31,6 +31,7 @@ C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）是一个 Rus
 
 其他目录：`build/` 统一存放工作区脚本、容器与部署资源，`doc/` 存放规范和 API 文档。
 `web/` 是基于 ReAnt 的 React 19 + Vite 7 + Ant Design 6 Web 前端，独立使用 npm，不属于 Cargo workspace，不交付 Next/MUI 或 Tauri 壳。
+它是独立仓库 C.L.A.S.P.Web 的 Git submodule，默认地址见 `.gitmodules`；主仓库只固定 Web 提交，不直接跟踪前端文件。
 GitHub/Gitea workflow 因平台约束分别保留在 `.github/workflows/` 与 `.gitea/workflows/`。
 
 ## 构建与检查命令
@@ -81,6 +82,14 @@ cargo check -p cmdb-sqlx-dyn --features individual
 ```
 
 ## Web 前端（web/）
+
+首次克隆或主仓库 gitlink 更新后，先同步 Web 工作区；仅构建 Rust workspace 时无需初始化 Web：
+
+```sh
+git submodule update --init --recursive web
+```
+
+前端修改在 `web/` 独立仓库提交并推送，再回到主仓库用 `git add web` 更新并提交 gitlink；不要把前端文件直接加入主仓库。不同环境修改 `.gitmodules` 中的 Web URL 后，执行 `git submodule sync -- web` 和上述更新命令；目标仓库必须包含主仓库固定的提交。
 
 从仓库根目录进行离线检查与构建：
 

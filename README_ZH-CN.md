@@ -25,6 +25,7 @@ C.L.A.S.P. 是一个面向可组合自动化的 Rust 微服务工作区，涵盖
 - `crates/`：全部 Cargo workspace 成员。
 - `build/`：构建与检查脚本、Docker 镜像、Compose 部署、Nginx 配置和测试基础设施。
 - `doc/`：架构、规范、API 文档和历史分析。
+- `web/`：React 19 + Vite Web 前端，在独立的 [C.L.A.S.P.Web](https://github.com/cdog-shen/C.L.A.S.P.Web) 仓库维护，通过 Git submodule 引入。
 - `dist/`：归拢后的 release 二进制；本地生成且不入库。
 - `target/`：Cargo 构建产物；本地生成且不入库。
 
@@ -41,6 +42,28 @@ C.L.A.S.P. 是一个面向可组合自动化的 Rust 微服务工作区，涵盖
 | [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center RabbitMQ 消费者与脚本执行端 | — |
 | [`file-agent`](./crates/file-agent/Readme.md) | 文件系统操作与 multipart 上传 | 9004 |
 | [`yell`](./crates/yell/Readme.md) | 多渠道通知服务 | 9005 |
+
+## Web 前端
+
+克隆主仓库后，按需初始化 Web submodule；仅检查 Rust workspace 时无需初始化：
+
+```sh
+git submodule update --init --recursive web
+```
+
+从仓库根目录执行前端检查与构建：
+
+```sh
+npm --prefix web run codegen
+npm --prefix web run lint
+npm --prefix web run format:check
+npm --prefix web run test
+npm --prefix web run build
+```
+
+主仓库固定 Web 的具体提交，而不是跟随分支。前端修改应先在独立 Web 仓库提交并推送，再回主仓库通过 `git add web` 更新 gitlink，并单独提交该变更。
+
+默认 Web 地址配置在 `.gitmodules`。不同环境使用其他 Git 服务时，修改该环境的 URL，然后执行 `git submodule sync -- web` 和上述更新命令；目标仓库必须包含主仓库固定的提交。前端架构和开发细节见 [web/README.md](./web/README.md)。
 
 ## 构建与检查
 

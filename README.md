@@ -25,6 +25,7 @@ Two invocation paths coexist during migration:
 - `crates/`: all Cargo workspace members.
 - `build/`: build/check scripts, Docker images, Compose deployment, Nginx configuration, and test infrastructure.
 - `doc/`: architecture, conventions, API references, and historical analysis.
+- `web/`: React 19 + Vite Web frontend, maintained in the independent [C.L.A.S.P.Web](https://github.com/cdog-shen/C.L.A.S.P.Web) repository and included as a Git submodule.
 - `dist/`: collected release binaries; generated locally and not tracked.
 - `target/`: Cargo build output; generated locally and not tracked.
 
@@ -41,6 +42,28 @@ Two invocation paths coexist during migration:
 | [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center RabbitMQ consumer and script executor | — |
 | [`file-agent`](./crates/file-agent/Readme.md) | Filesystem operations and multipart upload | 9004 |
 | [`yell`](./crates/yell/Readme.md) | Multi-channel notification service | 9005 |
+
+## Web frontend
+
+Initialize the Web submodule after cloning the main repository. Rust workspace checks do not require it:
+
+```sh
+git submodule update --init --recursive web
+```
+
+Run the frontend checks and build from the repository root:
+
+```sh
+npm --prefix web run codegen
+npm --prefix web run lint
+npm --prefix web run format:check
+npm --prefix web run test
+npm --prefix web run build
+```
+
+The main repository pins an exact Web commit rather than a branch. Commit and push frontend changes in the independent Web repository, then update the main repository's gitlink with `git add web` and commit that change separately.
+
+The default Web URL is configured in `.gitmodules`. If an environment uses a different Git service, update that environment's URL, then run `git submodule sync -- web` and the submodule update command above. The selected repository must contain the pinned commit. See [web/README.md](./web/README.md) for frontend architecture and development details.
 
 ## Build and check
 
