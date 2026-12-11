@@ -92,17 +92,21 @@ async fn main() -> std::io::Result<()> {
 
     log_info!("HTTP start");
     HttpServer::new(move || {
+        let cors = if allowed_origin_list.iter().any(|origin| origin == "*") {
+            Cors::default().allow_any_origin().send_wildcard()
+        } else {
+            Cors::default()
+                .allowed_origin_fn({
+                    let value = allowed_origin_list.clone();
+                    move |origin, _req_head| {
+                        value.iter().any(|allowed_origin| origin == allowed_origin)
+                    }
+                })
+                .send_wildcard()
+        };
         App::new()
             .wrap(
-                Cors::default()
-                    .allowed_origin_fn({
-                        let value = allowed_origin_list.clone();
-                        move |origin, _req_head| {
-                            value.iter().any(|allowed_origin| origin == allowed_origin)
-                        }
-                    })
-                    .send_wildcard()
-                    .allowed_methods(allowed_methods.clone())
+                cors.allowed_methods(allowed_methods.clone())
                     .allowed_headers(allowed_headers.clone())
                     .max_age(3600),
             )
