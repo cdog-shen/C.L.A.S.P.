@@ -1,6 +1,6 @@
 # cmdb-sqlx-dyn
 
-A dynamic CMDB subsystem using Actix Web, SQLx, and PostgreSQL. It provides controlled dynamic models, explicit runtime migrations, and generic CRUD for activated models. It neither accepts arbitrary SQL nor runs migrations automatically at startup.
+A dynamic CMDB subsystem using Actix Web, SQLx, and PostgreSQL. It provides controlled dynamic models, explicit runtime migrations, live database-table discovery, and generic CRUD for both activated models and discovered tables. It neither accepts arbitrary SQL nor runs migrations automatically at startup.
 
 ## Layering
 
@@ -14,7 +14,7 @@ config/app.rs routes → api → service → model or share-lib
 - `api/` extracts HTTP inputs and maps service results.
 - `service/` owns orchestration, transactions, and MailMan error conversion.
 - `model/` owns all SQLx queries. It does not use Diesel or a generated `schema.rs`.
-- `model/definition.rs` validates definitions and generates controlled DDL; `catalog.rs` manages model metadata; `migration.rs` manages runtime migrations; `record.rs` builds dynamic DML.
+- `model/definition.rs` validates definitions and generates controlled DDL; `catalog.rs` manages model metadata; `discovery.rs` reads live database-table metadata; `migration.rs` manages runtime migrations; `record.rs` builds dynamic DML.
 
 ## Fixed migrations
 
@@ -86,11 +86,23 @@ Apply the new migration ID returned by this request. Table/column deletion, rena
 - `GET /api/migration/{id}`: inspect the definition snapshot, up/down SQL, status, and failure reason.
 - `POST /api/migration/{id}/apply`: apply or retry a migration.
 
+## Live table discovery and adoption
+
+- `GET /api/discovery/table`: list adoptable tables in the current database; optional `?schema=external_app` filter.
+- `GET /api/discovery/table/{schema}/{table}`: inspect one table's live structure.
+
+Discovery reads PostgreSQL `pg_catalog` on every request, with no registration, synchronization job, or migration. Tables created after service startup are immediately visible. The response includes schemas, column types, nullability, defaults, identity/generated attributes, and primary keys.
+
+Ordinary and partitioned base tables are included. System, temporary, TOAST, `cmdb_meta`, and Diesel/SQLx internal migration tables are excluded; views are not exposed as writable tables. Discovery covers only the **single database** selected by `db_str`, not other databases on the server.
+
 ## Dynamic CRUD
 
-These endpoints preserve the four Diesel-version paths and only accept activated, registered models. Unknown fields, incompatible types, and invalid identifiers return 400 instead of being silently discarded.
+These endpoints preserve the four Diesel-version paths and support two target forms:
 
-Queries support equality filters, pagination, and single-field sorting. `limit` defaults to 100 and is capped at 1000, `offset` defaults to 0, `order_by` defaults to `id`, and `order` accepts `asc` or `desc`:
+- Without `schema`: use an activated, registered model in `cmdb_data`, preserving the original protocol.
+- With `schema`: use a live-discovered table directly, without model registration, for example `"schema":"external_app","table":"account"`.
+
+Unknown fields, incompatible types, and invalid identifiers return 400 instead of being silently discarded. Queries support equality filters, pagination, and single-field sorting. `limit` defaults to 100 and is capped at 1000, `offset` defaults to 0, `order_by` defaults to the first primary-key column or the first column when no key exists, and `order` accepts `asc` or `desc`:
 
 ```http
 POST /api/table/query
@@ -142,7 +154,20 @@ Content-Type: application/json
 }
 ```
 
-Dynamic SQL identifiers come only from validated model metadata, while record and filter values are always SQLx bind parameters. CRUD cannot access metadata, other schemas, or unregistered tables. Complex predicates, joins, aggregation, bulk writes, and arbitrary SQL execution are outside the MVP.
+Discovered tables are updated and deleted by their actual primary keys, supplied in the `update` / `delete` objects. Text and other non-integer keys, plus composite keys, are supported. Tables without a primary key are insert/query only and reject update/delete. Identity and generated columns are read-only; other defaulted columns can be omitted. PostgreSQL performs the actual type conversion.
+
+```http
+POST /api/table/update
+Content-Type: application/json
+
+{
+  "schema": "external_app",
+  "table": "membership",
+  "update": {"account_code": "acct-1", "role": "admin", "note": "updated"}
+}
+```
+
+Dynamic SQL schemas, table names, column names, and types come only from model metadata or the live catalog, while record and filter values are always SQLx bind parameters. Discovery does not expose `cmdb_meta`. Complex predicates, joins, aggregation, bulk writes, and arbitrary SQL execution remain outside the supported API.
 
 ## System endpoints
 
@@ -156,7 +181,9 @@ Dynamic SQL identifiers come only from validated model metadata, while record an
 
 The service listens on port **9006** and registers with watchman as `cmdb-sqlx-dyn`. Copy `cmdb_sqlx_dyn.template.toml` to `cmdb_sqlx_dyn.toml` in the process working directory and adjust it. The SQLx pool connects lazily, and the template explicitly uses `sslmode=disable`.
 
-Default builds use watchman Bearer verification. Configure resources for `/api/model`, `/api/migration`, and `/api/table`; paths with parameters fall back to their parent prefixes. `/api/table/query` is currently POST, so existing RBAC rules require read-write permission for it. `individual` builds accept `Authorization: uuid <subsys_uuid>`.
+Default builds use watchman Bearer verification. Configure resources for `/api/model`, `/api/migration`, `/api/discovery`, and `/api/table`; paths with parameters fall back to their parent prefixes. `/api/table/query` is currently POST, so existing RBAC rules require read-write permission for it. `individual` builds accept `Authorization: uuid <subsys_uuid>`.
+
+**Security boundary:** watchman checks routes, not the schema/table names in request bodies. A user with `/api/table` access can CRUD every discoverable table; table-, row-, and column-level permissions are not implemented. Grant the database account only the required privileges on target business schemas and never use a superuser. Discovery itself does not expand PostgreSQL privileges.
 
 ## Checks
 

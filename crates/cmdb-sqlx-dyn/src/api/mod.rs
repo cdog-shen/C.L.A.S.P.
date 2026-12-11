@@ -1,3 +1,4 @@
+pub mod discovery_manage;
 pub mod hey_hi_hello;
 pub mod migration_manage;
 pub mod model_manage;

@@ -2,6 +2,7 @@ use share_lib::data_structure::MailManErr;
 
 use crate::model::error::BAD_REQUEST_CODE;
 
+pub mod discovery_service;
 pub mod health_service;
 pub mod migration_service;
 pub mod model_service;
