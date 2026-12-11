@@ -2,7 +2,7 @@
 
 set -e
 
-DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-worker crates/watchman crates/yell"
+DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-executor crates/jc-worker crates/watchman crates/yell"
 
 mkdir -p ./dist/log
 
@@ -19,7 +19,10 @@ cp -f ./crates/cmdb-diesel-orm/cmdb.template.toml ./dist/cmdb.toml
 cp -f ./crates/cmdb-sqlx-dyn/cmdb_sqlx_dyn.template.toml ./dist/cmdb_sqlx_dyn.toml
 cp -f ./crates/file-agent/file_agent.template.toml ./dist/file_agent.toml
 cp -f ./crates/jc-commander/job_center_commander.template.toml ./dist/job_center_commander.toml
+cp -f ./crates/jc-executor/job_center_executor.template.toml ./dist/job_center_executor.toml
 cp -f ./crates/jc-worker/job_center_worker.template.toml ./dist/job_center_worker.toml
+mkdir -p ./dist/script
+cp -R ./crates/jc-worker/script/. ./dist/script/
 cp -f ./crates/watchman/watchman.template.toml ./dist/watchman.toml
 cp -f ./crates/yell/yell_backend.template.toml ./dist/yell_backend.toml
 

@@ -62,6 +62,8 @@ const CRON_JOB_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
     ("id", FilterValueType::Str),
     ("script", FilterValueType::Str),
     ("is_enable", FilterValueType::Bool),
+    ("interpreter", FilterValueType::Str),
+    ("dispatch_mode", FilterValueType::Str),
 ];
 
 /// Whitelist for `job_log`, see `JobLogModel::get_logs_with_filter`.
@@ -69,6 +71,9 @@ const JOB_LOG_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
     ("id", FilterValueType::Str),
     ("exec_type", FilterValueType::Str),
     ("worker", FilterValueType::Str),
+    ("parent_id", FilterValueType::Str),
+    ("cron_id", FilterValueType::Str),
+    ("platform", FilterValueType::Str),
 ];
 
 /// Clean the filter for the `cron_job/get_all` endpoint.

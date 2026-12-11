@@ -9,6 +9,7 @@ default = []
 web = ["dep:actix-web", "dep:actix-service", "dep:futures"]
 http = ["dep:ureq"]
 mq = ["dep:lapin"]
+jc = ["dep:tokio"]
 # 独立运行模式：编译为无需 watchman 的独立子系统（鉴权中间件仅保留 uuid 比对分支）
 individual = ["web"]
 
@@ -24,3 +25,11 @@ actix-service = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
 lapin = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["io-util"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["full"] }
+
+[[test]]
+name = "jc_protocol"
+required-features = ["jc"]

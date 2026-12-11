@@ -21,14 +21,13 @@ use share_lib::middleware::user_auth::{UserAuth, UserAuthConfig};
 use share_lib::{log_info, logger};
 
 // local import
-use config::server;
-
-// local modules
-mod api;
-mod config;
-mod model;
-mod service;
-mod util;
+use jc_commander::{
+    config::{self, server},
+    infra,
+    model::worker_node::WorkerNodeModel,
+    service::{completion::CompletionRegistry, node_registry::NodeRegistry},
+    util,
+};
 
 #[actix_rt::main]
 async fn main() -> std::io::Result<()> {
@@ -41,9 +40,6 @@ async fn main() -> std::io::Result<()> {
             panic!("config load error! {e:?}");
         }
     }
-
-    // config out put
-    println!("config is {:#?}", &*server::GLOBAL_CONFIG);
 
     // init logger
     logger::init_logger(
@@ -66,14 +62,23 @@ async fn main() -> std::io::Result<()> {
         .await
         .expect("Failed to connect to MQ");
     let mq_pool: Arc<Connection> = Arc::new(mq_manager);
-
-    // DoneTaskList 已随编排归位：service::script_caller::DONE_TASK_LIST 全局队列
+    let nodes = WorkerNodeModel::get_all(&mut db_pool.get().expect("Failed to get DB connection"))
+        .expect("Failed to load worker nodes");
+    let node_registry = Arc::new(NodeRegistry::new(nodes, 15));
+    let completion = Arc::new(CompletionRegistry::default());
+    tokio::spawn(infra::report_consumer::run(
+        db_pool.clone(),
+        mq_pool.clone(),
+        node_registry.clone(),
+        completion.clone(),
+    ));
 
     // initialize the scheduled task scheduler and start Ticking
     log_info!("TimeWheel init...");
     let time_wheel = Arc::new(util::scheduler::TimeWheel::new(
         db_pool.clone(),
         mq_pool.clone(),
+        node_registry.clone(),
     ));
     let flush_flag = Arc::new(Mutex::new(false));
     let ffc = flush_flag.clone();
@@ -126,7 +131,7 @@ async fn main() -> std::io::Result<()> {
     let app_url = format!(
         "{}:{}",
         &*server::GLOBAL_CONFIG.read().unwrap().listen_addr,
-        &server::GLOBAL_CONFIG.read().unwrap().listen_port
+        server::GLOBAL_CONFIG.read().unwrap().listen_port
     );
     let workers = server::GLOBAL_CONFIG.read().unwrap().workers as usize;
 
@@ -154,7 +159,9 @@ async fn main() -> std::io::Result<()> {
                     .allowed_origin_fn({
                         let value = allowed_origin_list.clone();
                         move |origin, _req_head| {
-                            value.iter().any(|allowed_origin| origin == allowed_origin)
+                            value.iter().any(|allowed_origin| {
+                                allowed_origin == "*" || origin == allowed_origin
+                            })
                         }
                     })
                     .send_wildcard()
@@ -164,6 +171,8 @@ async fn main() -> std::io::Result<()> {
             )
             .app_data(web::Data::new(db_pool.clone()))
             .app_data(web::Data::new(mq_pool.clone()))
+            .app_data(web::Data::new(node_registry.clone()))
+            .app_data(web::Data::new(completion.clone()))
             .app_data(web::Data::from(flush_flag.clone()))
             // wrap default logger
             .wrap(actix_web::middleware::Logger::default())

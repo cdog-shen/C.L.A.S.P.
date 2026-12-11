@@ -55,37 +55,6 @@ pub async fn new<'a>(
     }
 }
 
-// update job log
-//
-// worker 回报任务结果：更新日志后向 DONE_TASK_LIST push 任务 id，
-// 通知 service::script_caller::call_sync 的等待方
-pub async fn update<'a>(
-    data: JobLogInfo,
-    pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
-) -> Result<MailManOk<'a, Value>, MailManErr<'a, String>> {
-    match JobLogModel::update_log(&data, &mut pool.get().unwrap()) {
-        Ok(msg) => {
-            crate::service::script_caller::DONE_TASK_LIST.push(
-                data.id
-                    .clone()
-                    .expect("TaskID missing")
-                    .as_str()
-                    .parse()
-                    .expect("Not a valid UUID"),
-            );
-            Ok(MailManOk::new(
-                200,
-                "Service: Update Job",
-                Some(Value::String(format!("Update log: {msg}"))),
-            ))
-        }
-        Err(msg) => match msg.0 {
-            1 => Err(MailManErr::new(400, "Service: Update Job", Some(msg.1), 1)),
-            _ => Err(MailManErr::new(500, "Service: Update Job", Some(msg.1), 1)),
-        },
-    }
-}
-
 // delete job log
 pub async fn delete<'a>(
     id: String,

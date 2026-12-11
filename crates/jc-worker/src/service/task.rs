@@ -1,117 +1,74 @@
-use serde::Deserialize;
-use serde_json::Value;
+use chrono::Local;
+use share_lib::{data_structure::MailManErr, jc_protocol::*};
 
-use share_lib::data_structure::{MailManErr, MailManOk};
-use share_lib::infrastructure::process_runner;
+use crate::{
+    config::worker::AllConfigs,
+    infra::{executor::ExecutorPools, mq_consumer::QueueGuard, report::ReportPublisher},
+};
 
-use crate::config::worker;
-use crate::infra::log_update::update_log;
-
-/// MQ 任务消息（清洗层强类型输入）
-///
-/// 字段与 jc-commander 投递侧（`service/script_caller.rs`）拼的 payload 兼容：
-/// `id` / `commander` 由 commander 注入，`script` / `params` 来自调用方请求。
-#[derive(Debug, Deserialize)]
-pub struct TaskPayload {
-    /// 任务 uuid（commander 注入）
-    pub id: String,
-    /// 调用方 commander 子系统 uuid（commander 注入）
-    pub commander: String,
-    /// 脚本名（按下划线分段映射脚本目录）
-    pub script: String,
-    /// 传给脚本的参数（原样 JSON 序列化后作为 argv 传入；缺省为 null）
-    #[serde(default)]
-    pub params: Value,
-}
-
-// async task exe
-pub async fn execute<'a>(payload: &[u8]) -> Result<MailManOk<'a, String>, MailManErr<'a, String>> {
-    // payload 清洗：反序列化 + 必填字段校验。
-    // 失败视为毒消息：记 error 日志并返回 Err，由消费循环 ack 丢弃，
-    // 不 panic、不 redelivery，不影响消费循环存活。
-    let payload = match serde_json::from_slice::<TaskPayload>(payload) {
-        Ok(p) if !p.id.is_empty() && !p.commander.is_empty() && !p.script.is_empty() => p,
-        Ok(p) => {
-            return Err(MailManErr::new(
-                400,
-                "task payload missing required field",
-                Some(format!("{p:?}")),
-                1,
-            ));
-        }
-        Err(e) => {
-            return Err(MailManErr::new(
-                400,
-                "task payload deserialize failed",
-                Some(e.to_string()),
-                1,
-            ));
+pub async fn execute(
+    payload: &[u8],
+    config: &AllConfigs,
+    pools: &ExecutorPools,
+    reports: &ReportPublisher,
+) -> Result<(), MailManErr<'static, String>> {
+    let request = match serde_json::from_slice::<JsonRpcRequest>(payload) {
+        Ok(request) => request,
+        Err(error) => {
+            log::error!("Invalid JC task JSON-RPC payload: {error}");
+            return Ok(());
         }
     };
-
-    log::info!("Here comes Payload: {payload:?}");
-
-    let auth = payload.commander.clone();
-    let uuid = payload.id.clone();
-    let script_name = payload.script.clone();
-    let mut script_path = worker::GLOBAL_CONFIG.read().unwrap().script_dir.clone() + "/";
-
-    for name in script_name.split('_') {
-        if name != script_name.split("_").last().unwrap() {
-            script_path.push_str(name);
-            script_path.push('/');
-        }
+    let id = request.id.clone();
+    if let Err(error) = request.validate() {
+        return reports.finished(&JsonRpcResponse::error(id, error)).await;
     }
-    script_path.push_str(&format!("{script_name}.py"));
-
-    let params_str = payload.params.to_string();
-    let output = process_runner::run(
-        &worker::GLOBAL_CONFIG.read().unwrap().python_path,
-        &[script_path.as_str(), params_str.as_str()],
-        None,
-    );
-
-    let res = match &output {
-        Ok(output) => {
-            if !output.stdout.is_empty() {
-                // log info
-                log::info!(
-                    "Task {} with params {} Info: {}",
-                    script_name,
-                    payload.params,
-                    output.stdout
-                );
-                Ok(output.stdout.clone())
-            } else if !output.stderr.is_empty() {
-                // log error
-                log::error!(
-                    "Task {} with params {} Error: {}",
-                    script_name,
-                    payload.params,
-                    output.stderr
-                );
-                Ok(output.stderr.clone())
-            } else {
-                log::error!("Task {script_name} with params {auth} Nothing in stdout",);
-                Err("Nothing in stdout".to_string())
-            }
-        }
-        Err(e) => Err(format!("Error: {e:?}")),
-    };
-
-    let (result, status) = match &output {
-        Ok(o) if o.exit_code == 0 => (res.clone().unwrap_or_else(|e| e), 2),
+    let run_id = match &id {
+        Some(JsonRpcId::String(run_id)) => run_id.clone(),
         _ => {
-            MailManErr::new(500, "task execute Error", Some(res.clone()), 1);
-            (
-                res.err().unwrap_or_else(|| "Execution failed".to_string()),
-                0,
-            )
+            log::error!("JC task request has no string ID");
+            return Ok(());
+        }
+    };
+    let params = match request.params::<TaskExecuteParams>() {
+        Ok(params)
+            if request.method == METHOD_TASK_EXECUTE
+                && params.run_id == run_id
+                && params.node_id == config.node_id
+                && params.params.is_object()
+                && params.execution_timeout_ms > 0 =>
+        {
+            params
+        }
+        Ok(_) => {
+            let response = JsonRpcResponse::error(
+                id,
+                JsonRpcError::new(INVALID_PARAMS, "invalid JC task target or params", None),
+            );
+            return reports.finished(&response).await;
+        }
+        Err(error) => {
+            let response = JsonRpcResponse::error(id, error);
+            return reports.finished(&response).await;
         }
     };
 
-    match update_log(&auth, &uuid, status, &result) {
-        Ok(resu) => Ok(MailManOk::new(200, "task Finish with OK", Some(resu))),
-        Err(e) => Err(MailManErr::new(500, "task Finish with Error", e.msg, 1)),
-    }
+    let _queue_guard = QueueGuard::new(&params.exec_type);
+    reports
+        .started(&TaskStartedParams {
+            run_id: params.run_id.clone(),
+            dispatch_id: params.dispatch_id.clone(),
+            node_id: params.node_id.clone(),
+            executor_generation: 0,
+            interpreter: params.interpreter.clone(),
+            started_at: Local::now().to_rfc3339(),
+        })
+        .await?;
+    let response = match pools.execute(params).await {
+        Ok(result) => JsonRpcResponse::success(run_id, &result).map_err(|error| {
+            MailManErr::new(500, "Service: task report", Some(error.to_string()), 1)
+        })?,
+        Err(error) => JsonRpcResponse::error(Some(JsonRpcId::String(run_id)), error),
+    };
+    reports.finished(&response).await
 }

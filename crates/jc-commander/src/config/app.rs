@@ -22,7 +22,6 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             .service(web::scope("/log")
                 .service(web::resource("/get").route(web::post().to(job_log::get_all)))
                 // .service(web::resource("/new").route(web::post().to(job_log::new)))
-                .service(web::resource("/update").route(web::post().to(job_log::update)))
                 .service(web::resource("/delete").route(web::post().to(job_log::delete))))
             .service(web::scope("/cron")
                 .service(web::resource("/get").route(web::post().to(cron_job::get_all)))
@@ -32,7 +31,10 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
                 .service(web::resource("/refresh").route(web::post().to(cron_job::refresh))))
             .service(web::scope("/script")
                 .service(web::resource("/sync").route(web::post().to(script_caller::call_sync)))
-                .service(web::resource("/async").route(web::post().to(script_caller::call_async)))),
+                .service(web::resource("/async").route(web::post().to(script_caller::call_async))))
+            .service(web::scope("/node")
+                .service(web::resource("/list").route(web::post().to(node::list)))
+                .service(web::resource("/inspect").route(web::post().to(node::inspect)))),
     );
 }
 

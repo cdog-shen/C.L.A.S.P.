@@ -10,11 +10,13 @@ use std::{
 };
 
 use share_lib::data_structure::{MailManErr, MailManOk};
-use share_lib::infrastructure::mq_client;
 
 use crate::config::server;
 use crate::model::cron_job::CronJobModel;
-use crate::util::mq_async_queue;
+use crate::service::{
+    dispatch,
+    node_registry::{DispatchMode, DispatchPolicy, DispatchRequest, NodeRegistry},
+};
 
 // 分轮任务容器
 #[derive(Clone)]
@@ -35,6 +37,7 @@ pub struct TimeWheel {
     inner: Mutex<TimeWheelInner>,
     db_pool: Pool<ConnectionManager<PgConnection>>,
     mq_pool: Arc<Connection>,
+    node_registry: Arc<NodeRegistry>,
 }
 
 struct TimeWheelInner {
@@ -47,7 +50,11 @@ struct TimeWheelInner {
 }
 
 impl TimeWheel {
-    pub fn new(db_pool: Pool<ConnectionManager<PgConnection>>, mq_pool: Arc<Connection>) -> Self {
+    pub fn new(
+        db_pool: Pool<ConnectionManager<PgConnection>>,
+        mq_pool: Arc<Connection>,
+        node_registry: Arc<NodeRegistry>,
+    ) -> Self {
         log::info!("TimeWheel init...");
         Self {
             inner: Mutex::new(TimeWheelInner {
@@ -60,6 +67,7 @@ impl TimeWheel {
             }),
             db_pool,
             mq_pool,
+            node_registry,
         }
     }
 
@@ -224,26 +232,54 @@ impl TimeWheel {
     }
 
     async fn send_job_async(&self, job: &CronJobModel) -> Result<(), MailManErr<'static, String>> {
-        // 长连接复用 mq_pool，仅每次新建 channel；声明+投递原子操作走 mq_client
-        let channel = self.mq_pool.create_channel().await.map_err(|e| {
-            MailManErr::new(
-                500,
-                "Infrastructure: MQ channel",
-                Some(format!("创建 MQ channel 失败: {e}")),
-                1,
-            )
+        let selector = serde_json::from_value(job.selector.clone()).map_err(|error| {
+            MailManErr::new(500, "Service: Cron Dispatch", Some(error.to_string()), 1)
         })?;
-        let subsys_uuid = { server::GLOBAL_CONFIG.read().unwrap().subsys_uuid.clone() };
-        let queue = mq_async_queue();
-        let payload = serde_json::json!({
-            "commander": subsys_uuid,
-            "host": "any",
-            "id": job.id,
-            "params": job.params,
-            "script": job.script
-        });
-
-        mq_client::publish_json(&channel, &queue, &payload).await
+        let mode = match job.dispatch_mode.as_str() {
+            "single" => DispatchMode::Single,
+            "multiple" => DispatchMode::Multiple,
+            _ => {
+                return Err(MailManErr::new(
+                    500,
+                    "Service: Cron Dispatch",
+                    Some(format!("invalid dispatch mode {}", job.dispatch_mode)),
+                    1,
+                ));
+            }
+        };
+        let node_count = job
+            .node_count
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|error| {
+                MailManErr::new(500, "Service: Cron Dispatch", Some(error.to_string()), 1)
+            })?;
+        let execution_timeout_ms = u64::try_from(job.execution_timeout_ms).map_err(|error| {
+            MailManErr::new(500, "Service: Cron Dispatch", Some(error.to_string()), 1)
+        })?;
+        let request = DispatchRequest {
+            script: job.script.clone(),
+            params: job.params.clone(),
+            interpreter: job.interpreter.clone(),
+            selector,
+            dispatch: DispatchPolicy { mode, node_count },
+            execution_timeout_ms,
+            wait_timeout_ms: None,
+            comment: job.comment.clone(),
+            cron_id: Some(job.id.clone()),
+        };
+        let commander = server::GLOBAL_CONFIG.read().unwrap().subsys_uuid.clone();
+        dispatch::dispatch(
+            request,
+            "cron",
+            None,
+            commander,
+            &self.db_pool,
+            &self.mq_pool,
+            &self.node_registry,
+        )
+        .await
+        .map(|_| ())
     }
 
     fn send_job(

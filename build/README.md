@@ -34,6 +34,14 @@ build/start_all_by_docker_compose.sh
 
 Compose 项目名为 `clasp`，构建挂载点位于容器内的 `/root/clasp`，运行二进制与配置归拢在 `dist/`。
 
+## JC 双平台构建
+
+`build_all_ws.sh` 会同时复制 `jc-worker`、`jc-executor` 和 `crates/jc-worker/script/`。Unix builder/runner 需要 CPython 开发库；运行节点必须在 Worker 配置中提供 `[interpreters.default]`，并用 uv 为每个 venv 安装锁定依赖。
+
+`build_all_ws_static.sh` 仅排除 `jc-executor` 的 musl 构建：内嵌 CPython 的 Executor 使用独立动态 libpython 包，Worker 和其他 crate 仍可静态构建。不同 CPython minor version 分别用 `PYO3_PYTHON` 构建 Executor 并在 profile 中指定 `executor_binary`。
+
+NT 使用 MSVC，通过 `build/build_jc_nt.ps1 -PythonHome 'C:\pyenv\py314' -ExecutorName 'jc-executor-py314.exe'` 构建。Unix 硬超时依赖进程组，NT 依赖 Job Object；CI 的 Windows job 只做 JC 定向检查，真实进程树验收仍需对应节点环境。
+
 ## 测试基础设施
 
 ```sh

@@ -21,4 +21,4 @@ db_str = "postgres://postgres:password@localhost:5432/job_center"
 
 [mq_config]
 mq_str = "amqp://commander:commander@127.0.0.1/job_center"
-queue_prefix = "job_queue"
+queue_prefix = "job_center"

@@ -3,6 +3,7 @@ pub mod data_structure;
 #[cfg(feature = "web")]
 pub mod err_mapping;
 pub mod infrastructure;
+pub mod jc_protocol;
 pub mod logger;
 #[cfg(feature = "web")]
 pub mod middleware;

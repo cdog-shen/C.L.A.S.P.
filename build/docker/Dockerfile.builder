@@ -4,15 +4,16 @@ LABEL maintainer="shencdog@gmail.com"
 
 # ENV HTTPS_PROXY="http://192.168.64.1:1189"
 
-RUN apt update && apt install gcc g++ pkg-config libpq-dev curl -y
+RUN apt update && apt install gcc g++ pkg-config libpq-dev curl python3 python3-dev python3-venv -y
 
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # RUN sh -c 'rustup target add x86_64-unknown-linux-musl && mkdir -p /root/build'
 
 WORKDIR /root/clasp
 
-ENV PATH="/root/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ENV PATH="/root/.cargo/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # ENV RUSTFLAGS="-C link-arg=-L/usr/lib \
 #                -C link-arg=-L/lib \

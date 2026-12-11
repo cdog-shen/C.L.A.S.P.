@@ -7,8 +7,10 @@ WATCHMAN_HOST = os.getenv("WATCHMAN_HOST", "127.0.0.1")
 WATCHMAN_PORT = os.getenv("WATCHMAN_PORT", 8000)
 WATCHMAN_SSL = os.getenv("WATCHMAN_SSL", "disable").lower() == "enable"
 WATCHMAN_VERIFY = os.getenv("WATCHMAN_VERIFY", "disable").lower() == "enable"
-URL = f"{'https' if WATCHMAN_SSL else 'http'}://{WATCHMAN_HOST}:{WATCHMAN_PORT}/km/watchman/api/subsystem_call/cloud_api"
+WATCHMAN_API_ROOT = os.getenv("WATCHMAN_API_ROOT", "/km/watchman")
+URL = f"{'https' if WATCHMAN_SSL else 'http'}://{WATCHMAN_HOST}:{WATCHMAN_PORT}{WATCHMAN_API_ROOT}/api/subsystem_call/cloud_api"
 LIMIT = 100
+HTTP_TIMEOUT = (3, 60)
 
 
 def merge_json(json1, json2):
@@ -70,7 +72,8 @@ def call(
     time.sleep(0.1)  # Avoid rate limit
 
     response = requests.request(
-        "POST", URL, json=payload, headers=headers, verify=WATCHMAN_VERIFY
+        "POST", URL, json=payload, headers=headers, verify=WATCHMAN_VERIFY,
+        timeout=HTTP_TIMEOUT,
     )
 
     if response.status_code != 200:

@@ -2,8 +2,8 @@
 
 set -e
 
-DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-worker crates/share-lib crates/watchman crates/yell"
-BINS="cloud-api cmdb-diesel-orm cmdb-sqlx-dyn file-agent jc-commander jc-worker watchman yell"
+DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-executor crates/jc-worker crates/share-lib crates/watchman crates/yell"
+BINS="cloud-api cmdb-diesel-orm cmdb-sqlx-dyn file-agent jc-commander jc-executor jc-worker watchman yell"
 
 for dir in $DIRS; do
     if [ ! -d "$dir" ]; then
@@ -20,5 +20,8 @@ mkdir -p ./dist
 for bin in $BINS; do
     cp -f target/release/$bin ./dist/
 done
+
+mkdir -p ./dist/script
+cp -R ./crates/jc-worker/script/. ./dist/script/
 
 exit 0

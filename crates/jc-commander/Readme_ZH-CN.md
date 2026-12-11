@@ -1,70 +1,41 @@
-# 任务中心 - 控制器
+# Job Center Commander
 
-控制器用于将任务消息发布到消息队列并记录所有任务状态。
+Commander 提供外部 REST/MailMan API、节点注册表、标签调度、cron 时间轮和任务结果聚合。内部任务、节点事件和执行结果统一使用 JSON-RPC 2.0。
 
-## 依赖
+## 分发
 
-- 标准依赖
-    once_cell = "1.21.1"
-    log = "0.4.26"
-    chrono = { version = "0.4.40", features = ["serde"] }
+请求通过 `selector` 限制 platform、tags_all、tags_any 和 node_ids，通过 `interpreter` 选择命名环境：
 
-- 基本网络依赖
-    actix-web = "4.10.2"
-    actix-rt = "2.10.0"
-    actix-service = "2.0.3"
-    actix-cors = "0.7.1"
-    futures = "0.3.31"
+- `dispatch.mode = "single"`：按可用容量、active 和轮询选择一个节点。
+- `dispatch.mode = "multiple"`：选择前 N 个匹配节点；省略 node_count 时选择全部当前匹配节点。
+- 无匹配或数量不足返回 503，不自动迁移或降级。
 
-- 数据库依赖
-    diesel_migrations = "2.2.0"
-    diesel = { version = "2.2.8", features = ["mysql", "r2d2", "chrono"] }
+RabbitMQ direct exchange 只负责把任务可靠发送到每节点 sync/async 队列。标签匹配和节点选择在 commander 应用层完成。
 
-- 序列化依赖
-    serde = "1.0.219"
-    serde_derive = "1.0.219"
-    serde_json = "1.0.140"
-    uuid = { version = "1.16.0", features = ["v4"] }
+## 结果与日志
 
-- RPC 依赖
-    ureq = { version = "2.12.1", features = ["charset", "json"] }
+每次分发有一个 dispatch UUID，每个目标节点有一个 run UUID。Worker 的 started/final report 通过持久化 MQ 返回；commander 在 DB 事务成功后 ack，并幂等聚合：
 
-- 消息队列依赖
-    lapin = "2.5.1"
+- single 父结果复制唯一子结果。
+- multiple 等全部节点终态后聚合，任一失败则父任务失败。
+- 可按 `id`、`parent_id`、`cron_id`、`worker` 和 `platform` 查询。
 
-- 共享库工具
-    share-lib = { path = "../share-lib" }
+sync 等待父 dispatch，multiple 等所有节点；wait timeout 返回 504，不代表执行已停止。execution timeout 由 Worker 用于硬终止。
 
-## 数据库结构
+Cron 每次触发生成新的 dispatch/run，不再覆盖调度定义对应的旧日志。数据库迁移必须手工执行。
 
-## 部署
+## 请求示例
 
-- 依赖服务
-
-    - MySQL >= 8.0
-
-    - rabbitMQ >= 4.0
-
-### 配置文件
-
-配置文件的名称是 `job_center_commander.cfg`。
-
-```toml
-[server_config]
-listen_addr = "127.0.0.1"
-listen_port = 9003
-log_path = "logs/commander.log"
-log_level = "INFO"
-clear_log = "True"
-master_addr = "127.0.0.1"
-master_port = 8000
-register_name = "job-center"
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
-
-[db_config]
-db_str = "mysql://root:778631@127.0.0.1:3306/job_center"
-
-[mq_config]
-mq_str = "amqp://commander:commander@127.0.0.1/job_center"
-queue_prefix = "job_queue"
+```json
+{
+  "script": "business_LightHouseCheck",
+  "params": {},
+  "interpreter": "default",
+  "selector": {"platform": "unix", "tags_all": ["lighthouse"]},
+  "dispatch": {"mode": "single"},
+  "execution_timeout_ms": 300000,
+  "wait_timeout_ms": 310000
+}
 ```
+
+检查：`cargo check -p jc-commander`，以及 `cargo test -p jc-commander --test dispatch_selector --test dispatch_aggregate`。

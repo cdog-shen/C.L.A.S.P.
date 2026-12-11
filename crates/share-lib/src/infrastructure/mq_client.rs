@@ -4,7 +4,7 @@
 //! 消费端的消费循环（consumer 建立、消息分发、ack 时机）与各 crate 业务强相关，
 //! 继续留在各 crate 内实现。
 
-use lapin::types::FieldTable;
+use lapin::{Channel, types::FieldTable};
 
 use crate::data_structure::MailManErr;
 
@@ -55,6 +55,58 @@ pub async fn declare_quorum_queue(
     Ok(())
 }
 
+pub async fn declare_direct_exchange(
+    channel: &Channel,
+    name: &str,
+) -> Result<(), MailManErr<'static, String>> {
+    channel
+        .exchange_declare(
+            name.into(),
+            lapin::ExchangeKind::Direct,
+            lapin::options::ExchangeDeclareOptions {
+                durable: true,
+                ..Default::default()
+            },
+            FieldTable::default(),
+        )
+        .await
+        .map_err(|error| {
+            MailManErr::new(
+                500,
+                "Infrastructure: MQ exchange",
+                Some(format!("声明 MQ exchange {name} 失败: {error}")),
+                1,
+            )
+        })
+}
+
+pub async fn bind_queue(
+    channel: &Channel,
+    queue: &str,
+    exchange: &str,
+    routing_key: &str,
+) -> Result<(), MailManErr<'static, String>> {
+    channel
+        .queue_bind(
+            queue.into(),
+            exchange.into(),
+            routing_key.into(),
+            lapin::options::QueueBindOptions::default(),
+            FieldTable::default(),
+        )
+        .await
+        .map_err(|error| {
+            MailManErr::new(
+                500,
+                "Infrastructure: MQ bind",
+                Some(format!(
+                    "绑定队列 {queue} 到 {exchange}/{routing_key} 失败: {error}"
+                )),
+                1,
+            )
+        })
+}
+
 /// 向默认交换机发布 JSON 消息（routing key 即队列名，持久化投递）
 pub async fn publish_json(
     channel: &lapin::Channel,
@@ -91,4 +143,75 @@ pub async fn publish_json(
         })?;
 
     Ok(())
+}
+
+pub async fn publish_json_confirm<T: serde::Serialize + ?Sized>(
+    channel: &Channel,
+    exchange: &str,
+    routing_key: &str,
+    payload: &T,
+) -> Result<(), MailManErr<'static, String>> {
+    use lapin::Confirmation;
+
+    channel
+        .confirm_select(lapin::options::ConfirmSelectOptions::default())
+        .await
+        .map_err(|error| {
+            MailManErr::new(
+                500,
+                "Infrastructure: MQ confirm",
+                Some(format!("启用 MQ publisher confirm 失败: {error}")),
+                1,
+            )
+        })?;
+    let body = serde_json::to_vec(payload).map_err(|error| {
+        MailManErr::new(
+            500,
+            "Infrastructure: MQ publish",
+            Some(format!("消息序列化失败: {error}")),
+            1,
+        )
+    })?;
+    let confirmation = channel
+        .basic_publish(
+            exchange.into(),
+            routing_key.into(),
+            lapin::options::BasicPublishOptions {
+                mandatory: true,
+                ..Default::default()
+            },
+            &body,
+            lapin::BasicProperties::default()
+                .with_content_type("application/json".into())
+                .with_delivery_mode(2),
+        )
+        .await
+        .map_err(|error| {
+            MailManErr::new(
+                500,
+                "Infrastructure: MQ publish",
+                Some(format!("向 {exchange}/{routing_key} 发布消息失败: {error}")),
+                1,
+            )
+        })?
+        .await
+        .map_err(|error| {
+            MailManErr::new(
+                500,
+                "Infrastructure: MQ confirm",
+                Some(format!("等待 MQ publisher confirm 失败: {error}")),
+                1,
+            )
+        })?;
+    match confirmation {
+        Confirmation::Ack(_) => Ok(()),
+        Confirmation::Nack(_) | Confirmation::NotRequested => Err(MailManErr::new(
+            500,
+            "Infrastructure: MQ confirm",
+            Some(format!(
+                "MQ 未确认 {exchange}/{routing_key} 的消息: {confirmation:?}"
+            )),
+            1,
+        )),
+    }
 }

@@ -1,32 +1,43 @@
 use std::sync::Arc;
 
 use actix_web::{HttpResponse, web};
-use diesel::{
-    PgConnection,
-    r2d2::{ConnectionManager, Pool},
-};
-use serde_json::Value;
-
 use share_lib::err_mapping::MailManErrResponser;
 
-use crate::service::script_caller;
+use crate::service::{
+    completion::CompletionRegistry,
+    dispatch::DbPool,
+    node_registry::{DispatchRequest, NodeRegistry},
+    script_caller,
+};
 
-// send sync task to message queue
-//
-// handler 只做请求清洗（取出 JSON body），编排全部在 service 层
 pub async fn call_sync(
-    req: web::Json<Value>,
-    db_pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
+    request: web::Json<DispatchRequest>,
+    db_pool: web::Data<DbPool>,
     mq_pool: web::Data<Arc<lapin::Connection>>,
+    registry: web::Data<Arc<NodeRegistry>>,
+    completion: web::Data<Arc<CompletionRegistry>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
-    script_caller::call_sync(req.into_inner(), &db_pool, &mq_pool).await
+    script_caller::call_sync(
+        request.into_inner(),
+        db_pool.get_ref(),
+        mq_pool.get_ref(),
+        registry.get_ref(),
+        completion.get_ref(),
+    )
+    .await
 }
 
-// send async task to message queue
 pub async fn call_async(
-    req: web::Json<Value>,
-    db_pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
+    request: web::Json<DispatchRequest>,
+    db_pool: web::Data<DbPool>,
     mq_pool: web::Data<Arc<lapin::Connection>>,
+    registry: web::Data<Arc<NodeRegistry>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
-    script_caller::call_async(req.into_inner(), &db_pool, &mq_pool).await
+    script_caller::call_async(
+        request.into_inner(),
+        db_pool.get_ref(),
+        mq_pool.get_ref(),
+        registry.get_ref(),
+    )
+    .await
 }

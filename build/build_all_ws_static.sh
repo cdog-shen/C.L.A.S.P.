@@ -2,7 +2,7 @@
 
 set -e
 
-DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-worker crates/share-lib crates/watchman crates/yell"
+DIRS="crates/cloud-api crates/cmdb-diesel-orm crates/cmdb-sqlx-dyn crates/file-agent crates/jc-commander crates/jc-executor crates/jc-worker crates/share-lib crates/watchman crates/yell"
 BINS="cloud-api cmdb-diesel-orm cmdb-sqlx-dyn file-agent jc-commander jc-worker watchman yell"
 
 for dir in $DIRS; do
@@ -13,7 +13,7 @@ for dir in $DIRS; do
     fi
 done
 
-cargo build --release --workspace --target=x86_64-unknown-linux-musl
+cargo build --release --workspace --exclude jc-executor --target=x86_64-unknown-linux-musl
 
 mkdir -p ./dist
 

@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use share_lib::data_structure::MailManErr;
 use share_lib::err_mapping::MailManErrResponser;
 
-use crate::{api::filter, model::job_log::JobLogInfo, service::job_log};
+use crate::{api::filter, service::job_log};
 
 // POST /api/job_log/get
 pub async fn get_all(
@@ -34,21 +34,6 @@ pub async fn get_all(
 //         Err(err_mm) => Err(MailManErrResponser::mapping_from_mme(err_mm)),
 //     }
 // }
-
-// POST /api/job_log/update
-pub async fn update(
-    map: web::Json<Map<String, Value>>,
-    pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
-) -> Result<HttpResponse, MailManErrResponser> {
-    let info = JobLogInfo::from_map(map.0).map_err(|e| {
-        MailManErrResponser::mapping_from_mme(MailManErr::new(400, "Bad Request", Some(e), 1))
-    })?;
-
-    match job_log::update(info, &pool).await {
-        Ok(data) => Ok(HttpResponse::Ok().json(data)),
-        Err(err_mm) => Err(MailManErrResponser::mapping_from_mme(err_mm)),
-    }
-}
 
 // DELETE /api/job_log/delete
 pub async fn delete(

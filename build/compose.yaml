@@ -126,7 +126,7 @@ services:
     command: |
       sh -c './jc-worker'
     healthcheck:
-      test: ["CMD", "sh", "-c", "netstat -tupn | grep ':9003 '"]
+      test: ["CMD-SHELL", "pidof jc-worker >/dev/null && pidof jc-executor >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 10

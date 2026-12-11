@@ -14,8 +14,16 @@ tokio = { workspace = true, features = ["full"] }
 serde.workspace = true
 serde_derive.workspace = true
 serde_json.workspace = true
-uuid.workspace = true
+toml.workspace = true
 # MQ dependencies
 lapin.workspace = true
+# management HTTP dependencies
+actix-web.workspace = true
 # share-lib utils
-share-lib = { workspace = true, features = ["mq", "http"] }
+share-lib = { workspace = true, features = ["mq", "jc", "web", "http"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true

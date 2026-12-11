@@ -14,7 +14,6 @@ log.workspace = true
 chrono.workspace = true
 tokio = { workspace = true, features = ["full"] }
 futures.workspace = true
-crossbeam.workspace = true
 # basic web dependencies
 actix-web.workspace = true
 actix-rt.workspace = true

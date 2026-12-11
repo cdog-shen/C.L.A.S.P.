@@ -28,6 +28,7 @@ impl MailManErrResponser {
             404 => StatusCode::NOT_FOUND.to_string(),
             501 => StatusCode::NOT_IMPLEMENTED.to_string(),
             503 => StatusCode::SERVICE_UNAVAILABLE.to_string(),
+            504 => StatusCode::GATEWAY_TIMEOUT.to_string(),
             _ => StatusCode::INTERNAL_SERVER_ERROR.to_string(),
         };
         MailManErrResponser {
@@ -61,6 +62,7 @@ impl ResponseError for MailManErrResponser {
             404 => StatusCode::NOT_FOUND,
             501 => StatusCode::NOT_IMPLEMENTED,
             503 => StatusCode::SERVICE_UNAVAILABLE,
+            504 => StatusCode::GATEWAY_TIMEOUT,
             _ => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

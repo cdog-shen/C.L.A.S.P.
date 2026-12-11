@@ -4,7 +4,7 @@ use share_lib::{
     data_structure::MailManOk, err_mapping::MailManErrResponser, infrastructure::master_registry,
 };
 
-use crate::server;
+use crate::config::server;
 
 // send a request to master to refresh the uuid
 pub async fn refresh_master() -> Result<HttpResponse, MailManErrResponser> {

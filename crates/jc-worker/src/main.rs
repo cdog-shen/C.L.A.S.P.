@@ -1,35 +1,25 @@
-// share-lib import
-use share_lib::data_structure::{MailManErr, MailManOk};
+use std::sync::Arc;
+
+use jc_worker::{
+    config::worker::GLOBAL_CONFIG,
+    infra::{executor::ExecutorPools, manage_server, mq_consumer},
+};
 use share_lib::logger;
-// local import
-use config::worker;
-// local modules
-mod config;
-mod infra;
-mod service;
 
 #[tokio::main]
 async fn main() {
-    // reload config
-    match worker::GLOBAL_CONFIG.write().unwrap().reload() {
-        Ok(_) => {
-            MailManOk::new(200, "config load DONE", None::<&str>);
-        }
-        Err(e) => {
-            MailManErr::new(500, "config load Failed", Some(e), 2);
-            panic!("config load Failed");
-        }
+    if let Err(error) = GLOBAL_CONFIG.write().unwrap().reload() {
+        panic!("worker config load failed: {error:?}");
     }
-
-    // config out put
-    println!("config is {:#?}", &*worker::GLOBAL_CONFIG);
-
-    // init logger
-    logger::init_logger(
-        &worker::GLOBAL_CONFIG.read().unwrap().log_path,
-        &worker::GLOBAL_CONFIG.read().unwrap().log_level,
-    );
-
-    // start MQ consume loop
-    infra::mq_consumer::run().await;
+    let config = Arc::new(GLOBAL_CONFIG.read().unwrap().clone());
+    logger::init_logger(&config.log_path, &config.log_level);
+    let pools = match ExecutorPools::start(config.clone()).await {
+        Ok(pools) => Arc::new(pools),
+        Err(error) => panic!("executor pool startup failed: {error}"),
+    };
+    let management = manage_server::start(config.clone(), pools.clone())
+        .await
+        .expect("management endpoint startup failed");
+    tokio::spawn(management);
+    mq_consumer::run(config, pools).await;
 }

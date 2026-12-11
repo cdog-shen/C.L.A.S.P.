@@ -1,56 +1,68 @@
-# 任务中心 - 执行器
+# Job Center Worker
 
-该执行器从消息队列中读取任务信息并执行。
+Worker 是稳定节点上的 MQ 消费者和 Executor 监督器，不直接加载 Python，也不直接连接 PostgreSQL。每个节点使用固定 `node_id`、标签和一组命名解释器参与 commander 调度。
 
-## 依赖
+## 执行链路
 
-- 标准依赖
-    once_cell = "1.21.1"
-    log = "0.4.26"
-    chrono = { version = "0.4.40", features = ["serde"] }
-    futures = "0.3.31"
-    tokio = { version = "1.44.1", features = ["full"] }
+1. 通过 `node.register` / `node.heartbeat` 向 commander 上报平台、标签、解释器版本和容量。
+2. 只消费 `{prefix}.node.<node_id>.sync/async` 队列。
+3. 按请求的 interpreter 选择常驻 `jc-executor` 进程池。
+4. Unix 使用 UDS，NT 使用 Named Pipe；消息为长度分帧的 JSON-RPC 2.0。
+5. started/final 通过持久化 report exchange 返回 commander，publisher confirm 成功后才 ack 任务，不经过 Watchman 或 commander HTTP 回写。
+6. 执行硬超时时，Unix 终止进程组，NT 终止 Job Object，并重建 Executor。
 
-- 序列化依赖
-    serde = "1.0.219"
-    serde_derive = "1.0.219"
-    serde_json = "1.0.140"
-    uuid = { version = "1.16.0", features = ["v4"] }
+脚本保留在 `script/`，入口为 `run_task(params: dict) -> dict`。stdout/stderr 只用于日志，结构化结果通过 IPC 返回。既支持下划线历史名（`test_print`），也支持点号模块路径（`example.business_LightHouseCheck` → `script/example/business_LightHouseCheck.py`）。`script/business` 是仓库已有的外部业务脚本 gitlink，不把公共示例强行写入该目录。
 
-- RPC 依赖
-    ureq = { version = "3.0.9" }
-
-- MQ 依赖
-    lapin = "2.5.1"
-
-- 共享库工具
-    share-lib = { path = "../share-lib" }
-
-## 数据库结构
-
-执行器不直接连接到数据库。
-
-## 部署
-
-- 依赖服务
-
-    - rabbitMQ >= 4.0
-    - Python >= 3.9 (带有需求)
-
-### 配置文件
-
-配置文件的名称是 `job_center_worker.cfg`。
+## 配置
 
 ```toml
 [server_config]
-log_path = "log/commander.log"
-commander_addr = "127.0.0.1:9003"
-log_level = "INFO"
-clear_log = "True"
-python_path = "python"
+node_id = "7f0d6c7a-0000-4000-8000-000000000001"
+tags = ["unix", "lighthouse"]
 script_dir = "script"
+executor_path = "./jc-executor"
+runtime_dir = "runtime/jc"
+heartbeat_interval_ms = 5000
 
 [mq_config]
 mq_str = "amqp://commander:commander@127.0.0.1/job_center"
-queue_prefix = "job_queue"
+queue_prefix = "job_center"
+
+[interpreters.default]
+home = ".venv"
+pool_size = 2
+requirements = "script/requirements.lock"
 ```
+
+`[interpreters.default]` 必须存在。`home` 支持标准 venv 和 uv venv；Unix 默认使用 `bin/python`，NT 默认使用 `Scripts/python.exe`，可用 `executable` 覆盖。
+
+Worker 为每个 Executor 子进程设置 `PYTHONEXECUTABLE` 和 `VIRTUAL_ENV`，清除 `PYTHONHOME`。CPython 根据可执行文件路径自动发现 `pyvenv.cfg` 和 site-packages；不启动 venv 的 python 进程，也不手工拼接 prefix。
+
+同一 PyO3 二进制只能使用其构建时链接的 CPython ABI。不同 minor version 必须分别构建，并通过 `executor_binary` 指定，例如：
+
+```toml
+[interpreters.py314]
+home = 'C:\pyenv\py314'
+pool_size = 1
+executor_binary = './jc-executor-py314.exe'
+```
+
+## 环境准备
+
+```sh
+uv venv .venv --python /usr/bin/python3
+uv pip install --python .venv/bin/python -r script/requirements.lock
+```
+
+不同解释器环境分别安装兼容依赖。运行时不自动执行 pip/uv，也不自动执行数据库迁移。
+
+脚本默认通过 `/km/watchman` 访问 Watchman；直连 Watchman 时，在 Worker 环境变量中设置 `WATCHMAN_API_ROOT=""`，使登录路径变为 `/api/auth/login`、`/api/auth/me/{uid}`。Bearer scheme 统一按 `Bearer <token>` 发送。
+
+## 检查
+
+```sh
+cargo check -p jc-worker
+cargo test -p jc-worker --test interpreter_config
+```
+
+真实进程树终止、MQ 持久化和多节点路由仍需在对应 Unix/NT 环境做集成验收。
