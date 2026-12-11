@@ -121,6 +121,7 @@ let user_info = user::UserInputStream::from_map(map.0).map_err(|e| {
 | 404 | NOT_FOUND |
 | 501 | NOT_IMPLEMENTED |
 | 503 | SERVICE_UNAVAILABLE |
+| 504 | GATEWAY_TIMEOUT |
 | 其余 | INTERNAL_SERVER_ERROR (500) |
 
 注意：该文件中有两处 `match` 维护同一张表——`mapping_from_mme` 里决定响应

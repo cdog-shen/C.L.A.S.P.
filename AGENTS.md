@@ -22,10 +22,11 @@ C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）是一个 Rus
 | `share-lib` | 公共库：cfg_reader / data_structure / logger / err_mapping | — | 库 crate，无二进制 |
 | `watchman` | IAM、鉴权、子系统调度 | 8000 | DB/LDAP 认证；骨架最完整的参考实现 |
 | `cmdb-diesel-orm` | Diesel ORM 版配置管理数据库（CMDB） | 9001 | model 按子系统分目录；有 `full-schema` feature |
-| `cmdb-sqlx-dyn` | SQLx 动态 CMDB 实验路线 | 9006 | 受控动态模型、显式运行时 migration 与通用 CRUD；路由 → api → service → model，SQLx 查询仅在 model |
+| `cmdb-sqlx-dyn` | SQLx 动态 CMDB 实验路线 | 9006 | 受控动态模型、显式运行时 migration、实时 catalog 表发现与通用 CRUD；路由 → api → service → model，SQLx 查询仅在 model |
 | `cloud-api` | 云资产权限管理与调用 | 9002 | |
-| `jc-commander` | Job-Center 调度端 | 9003 | RabbitMQ(lapin) + tokio |
-| `jc-worker` | Job-Center 执行端 | — | 纯 MQ 消费者，无 actix/diesel |
+| `jc-commander` | Job-Center 调度端 | 9003 | 应用层标签/解释器匹配、单/多节点分发、report MQ 聚合与 cron |
+| `jc-worker` | Job-Center 节点与 Executor 监督器 | — | 固定 node_id；每节点 MQ 队列；Unix 进程组 / NT Job Object 硬超时 |
+| `jc-executor` | Job-Center Python 执行进程 | — | Rust + PyO3 内嵌 CPython；UDS/Named Pipe + JSON-RPC 2.0；支持命名 uv venv |
 | `file-agent` | 文件系统操作 | 9004 | multipart 上传，无数据库 |
 | `yell` | 通知服务（bark/gotify/mail/teams/teams_hook/webhook） | 9005 | `service/` 编排层 + `infra/` 渠道外呼实现，按渠道组织 |
 
@@ -133,7 +134,7 @@ npm --prefix web run build
    `up.sql` 和 `down.sql`；SQLx crate 的固定迁移使用 SQLx reversible migration 的
    `*.up.sql` / `*.down.sql` 文件对并由 SQLx CLI 手工执行。cmdb-sqlx-dyn 的用户动态
    migration 独立存储在元数据表中，必须显式 apply；服务启动与热重载均不得自动执行迁移。
-8. 本期规约：暂不补单测；格式化已完成一次性格式化（`cargo fmt --all`）。
+8. 测试按子系统范围控制：JC 本次重构在 `tests/` 独立文件补充协议、调度、配置与 Executor 后端测试，不与业务实现混写；其他 crate 仍不另补单测，Web 不新增渲染单测。格式化已完成一次性格式化（`cargo fmt --all`）。
 
 ## 文档索引（doc/）
 

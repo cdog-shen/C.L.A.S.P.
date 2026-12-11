@@ -128,7 +128,7 @@ Diesel 表定义集中在 `model/schema.rs`（diesel CLI 生成），禁止手�
   - `share_lib::infrastructure::http_client` — 基于 ureq 的同步 HTTP 原子操作（`get` / `delete` / `post_json` / `put_json`），feature `http`；
   - `share_lib::infrastructure::mq_client` — 基于 lapin 的异步 MQ 原子操作（`connect` / `declare_quorum_queue` / `publish_json`），feature `mq`；消费端的消费循环与业务强相关，继续留在各 crate；
   - `share_lib::infrastructure::process_runner` — 基于 std::process 的同步进程执行（`run` 返回 `ProcessOutput { stdout, stderr, exit_code }`），无 feature 门控，常驻可用。
-- **crate 特有的原子操作**：若某原子操作只有一个 crate 使用且与其他 crate 无复用前景，统一放在本 crate 的 `infra/` 模块（如 `crates/file-agent/src/infra/file_op.rs` 的文件系统原语、`crates/jc-worker/src/infra/log_update.rs` 的日志回报 HTTP 外呼、`crates/jc-worker/src/infra/mq_consumer.rs` 的 MQ 消费循环）。
+- **crate 特有的原子操作**：若某原子操作只有一个 crate 使用且与其他 crate 无复用前景，统一放在本 crate 的 `infra/` 模块（如 `crates/file-agent/src/infra/file_op.rs` 的文件系统原语、`crates/jc-worker/src/infra/report.rs` 的 JSON-RPC 回报、`crates/jc-worker/src/infra/mq_consumer.rs` 的 MQ 消费循环）。
 
 所有原子操作的错误一律走 MailMan 体系（`MailManErr::new`，500 系 code，level 按语义取 0/1），由编排层继续上抛或转换。
 
@@ -176,11 +176,12 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
 骨架允许以下已登记的变体，除此之外不得自行增删层次：
 
 - **watchman**：额外有 `infra/ldap.rs`，封装 LDAP 连接、用户搜索与绑定的原子操作；登录编排保留在 `service/account_service.rs`，本地用户与 RBAC 仍使用 `model/`。
-- **jc-worker**：纯 MQ 消费者，无 `api/`、`middleware/`、`model/`。配置层为 `config/worker.rs`（`crates/jc-worker/src/config/worker.rs`），启动链改为 `#[tokio::main]` + 调用 `infra/mq_consumer.rs` 的消费循环（`crates/jc-worker/src/main.rs`）；业务编排在 `service/task.rs`，crate 私有原子操作收敛在 `infra/`（MQ 消费循环 `mq_consumer.rs`、日志回报 HTTP 外呼 `log_update.rs`）。
+- **jc-worker**：纯 MQ 消费者与 Executor 监督器，无 `api/`、`middleware/`、`model/`。配置层为 `config/worker.rs`，声明固定 node_id、tags 和至少 default 解释器 profile；启动链为 `#[tokio::main]` → 启动各 ExecutorPool → 节点注册 → `infra/mq_consumer.rs`。业务编排在 `service/task.rs`；crate 私有的 `infra/executor/` 负责 UDS/Named Pipe、Unix 进程组/NT Job Object 和池状态机，`infra/report.rs` 负责 JSON-RPC MQ 回报，不再使用 HTTP 回写。
+- **jc-executor**：无常驻网络服务的 Rust + PyO3 二进制，无 `api/`、`model/`。配置为 `config/executor.rs`，Python 调用在 `service/python_task.rs`，平台 IPC 客户端在 `infra/`；Worker 传入 endpoint/generation/profile，Executor 只通过 UDS/Named Pipe 收发长度分帧 JSON-RPC 2.0。
 - **file-agent**：无数据库，`main.rs` 中 `mod model;` 整体注释掉，无 r2d2 池；multipart 上传逻辑在 `service/file_manage.rs`，文件系统原语收敛在 `infra/file_op.rs`。
 - **yell**：业务层为单数目录 `service/`（原复数 `services/` 已消除），只承载编排逻辑；`service/channel.rs` 定义所有渠道必须实现的 `Channel` trait（`channel_type` / `preflight` / `render` / `send`）与统一发送骨架 `deliver_template`（含 `create_record` / `update_record` / `resolve_config`），`service/notification_router.rs` 的 `NotificationRouter` 统一注册与分发渠道。渠道外呼实现（原子操作）已迁入 `infra/`，按渠道分目录（`bark/`、`gotify/`、`mail/`、`teams/`、`teams_hook/`、`webhook/`），只保留"校验/外呼"职责。
 - **cmdb-diesel-orm**：`model/` 与 `service/` 先按子系统（`km/`、`cloudserver/`、`yell/` 等）再分一层目录，如 `crates/cmdb-diesel-orm/src/model/km/cloud_account.rs`。
-- **cmdb-sqlx-dyn**：使用 SQLx `PgPool`，无 Diesel `schema.rs`；`main.rs` 只负责启动与连接池注入，路由集中在 `config/app.rs`，API 只处理 HTTP，service 负责编排、事务与 MailMan 错误翻译，SQLx 查询只在 `model/`。动态模型定义保存在 `cmdb_meta`，业务表限定在 `cmdb_data`；运行时 migration 必须显式 apply，DDL 与模型版本在同一事务提交，动态 CRUD 只访问已激活模型且所有值使用参数绑定。
+- **cmdb-sqlx-dyn**：使用 SQLx `PgPool`，无 Diesel `schema.rs`；`main.rs` 只负责启动与连接池注入，路由集中在 `config/app.rs`，API 只处理 HTTP，service 负责编排、事务与 MailMan 错误翻译，SQLx 查询只在 `model/`。动态模型定义保存在 `cmdb_meta`，动态模型业务表位于 `cmdb_data`；运行时 migration 必须显式 apply，DDL 与模型版本在同一事务提交。CRUD 不指定 schema 时只访问已激活模型；指定 schema 时通过实时 `pg_catalog` 元数据接入普通业务表，排除系统、内部元数据与 migration 表，所有值使用参数绑定。
 - **jc-commander**：额外有 `util/scheduler.rs`（调度器），属 crate 私有组件，不算骨架变体。
 
 ## 新 crate 接入清单

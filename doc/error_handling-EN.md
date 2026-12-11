@@ -131,6 +131,7 @@ The mapping is defined in `crates/share-lib/src/err_mapping.rs` and is fixed:
 | 404 | NOT_FOUND |
 | 501 | NOT_IMPLEMENTED |
 | 503 | SERVICE_UNAVAILABLE |
+| 504 | GATEWAY_TIMEOUT |
 | all others | INTERNAL_SERVER_ERROR (500) |
 
 Note: this file maintains the same table in two `match` expressions — the one in

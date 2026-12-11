@@ -39,7 +39,8 @@ Two invocation paths coexist during migration:
 | [`cmdb-sqlx-dyn`](./crates/cmdb-sqlx-dyn/README.md) | Experimental SQLx dynamic CMDB | 9006 |
 | [`cloud-api`](./crates/cloud-api/Readme.md) | Cloud asset access management and invocation | 9002 |
 | [`jc-commander`](./crates/jc-commander/Readme.md) | Job-Center scheduling and command service | 9003 |
-| [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center RabbitMQ consumer and script executor | — |
+| [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center node, MQ consumer, and Executor supervisor | — |
+| [`jc-executor`](./crates/jc-executor/Readme.md) | Resident Rust + PyO3 CPython execution process | — |
 | [`file-agent`](./crates/file-agent/Readme.md) | Filesystem operations and multipart upload | 9004 |
 | [`yell`](./crates/yell/Readme.md) | Multi-channel notification service | 9005 |
 

@@ -1,36 +1,31 @@
 ### vars
 @baseurl = http://localhost:9003/api/log
 
-### get job logs
+### dispatch root by ID
 POST {{baseurl}}/get HTTP/1.1
 Content-Type: application/json
 
-{
-    "job_id": 1
-}
+{"id": "dispatch-uuid"}
 
-### get logs by status
+### all child runs of a multi-node dispatch
 POST {{baseurl}}/get HTTP/1.1
 Content-Type: application/json
 
-{
-    "status": "running"
-}
+{"parent_id": "dispatch-uuid"}
 
-### update job log
-POST {{baseurl}}/update HTTP/1.1
+### cron execution history
+POST {{baseurl}}/get HTTP/1.1
 Content-Type: application/json
 
-{
-    "id": 1,
-    "status": "completed",
-    "result": "{\"output\": \"success\"}"
-}
+{"cron_id": "cron-uuid"}
 
-### delete job log
+### node execution history
+POST {{baseurl}}/get HTTP/1.1
+Content-Type: application/json
+
+{"worker": "stable-node-uuid"}
+
 POST {{baseurl}}/delete HTTP/1.1
 Content-Type: application/json
 
-{
-    "id": 1
-}
+{"id": "dispatch-or-run-uuid"}

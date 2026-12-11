@@ -1,0 +1,23 @@
+### vars
+@baseurl = http://localhost:9003/api/node
+
+### list worker nodes
+POST {{baseurl}}/list HTTP/1.1
+Content-Type: application/json
+
+{}
+
+### filter by state and platform
+POST {{baseurl}}/list HTTP/1.1
+Content-Type: application/json
+
+{"state": "ready", "platform": "unix"}
+
+### inspect a worker with log tail lines
+POST {{baseurl}}/inspect HTTP/1.1
+Content-Type: application/json
+
+{
+    "node_id": "7f0d6c7a-0000-4000-8000-000000000001",
+    "lines": 200
+}

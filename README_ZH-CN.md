@@ -39,7 +39,8 @@ C.L.A.S.P. 是一个面向可组合自动化的 Rust 微服务工作区，涵盖
 | [`cmdb-sqlx-dyn`](./crates/cmdb-sqlx-dyn/README.md) | SQLx 动态 CMDB 实验路线 | 9006 |
 | [`cloud-api`](./crates/cloud-api/Readme.md) | 云资产权限管理与调用 | 9002 |
 | [`jc-commander`](./crates/jc-commander/Readme.md) | Job-Center 调度与命令服务 | 9003 |
-| [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center RabbitMQ 消费者与脚本执行端 | — |
+| [`jc-worker`](./crates/jc-worker/Readme.md) | Job-Center 节点、MQ 消费与 Executor 监督 | — |
+| [`jc-executor`](./crates/jc-executor/Readme.md) | Rust + PyO3 常驻 CPython 执行进程 | — |
 | [`file-agent`](./crates/file-agent/Readme.md) | 文件系统操作与 multipart 上传 | 9004 |
 | [`yell`](./crates/yell/Readme.md) | 多渠道通知服务 | 9005 |
 
