@@ -11,7 +11,15 @@ Worker 是稳定节点上的 MQ 消费者和 Executor 监督器，不直接加�
 5. started/final 通过持久化 report exchange 返回 commander，publisher confirm 成功后才 ack 任务，不经过 Watchman 或 commander HTTP 回写。
 6. 执行硬超时时，Unix 终止进程组，NT 终止 Job Object，并重建 Executor。
 
-脚本保留在 `script/`，入口为 `run_task(params: dict) -> dict`。stdout/stderr 只用于日志，结构化结果通过 IPC 返回。既支持下划线历史名（`test_print`），也支持点号模块路径（`example.business_LightHouseCheck` → `script/example/business_LightHouseCheck.py`）。`script/business` 是仓库已有的外部业务脚本 gitlink，不把公共示例强行写入该目录。
+脚本保留在 `script/`，入口为 `run_task(params: dict) -> dict`。stdout/stderr 只用于日志，结构化结果通过 IPC 返回。既支持下划线历史名（`test_print`），也支持点号模块路径（`example.business_LightHouseCheck` → `script/example/business_LightHouseCheck.py`）。
+
+## 用户业务脚本
+
+`script/business/` 是用户自有业务脚本目录，不是 submodule，也不需要关联外部脚本仓库。Git 只通过 `.gitkeep` 保留空目录，目录中的其他文件均由 `.gitignore` 排除，仓库不会跟踪或更新用户的业务脚本。公共代码放在 `script/util/`，公共示例放在 `script/example/`，不要写入该目录。
+
+新增任务时，将 `script/template/business_script.py` 复制为 `script/business/my_task.py`，实现其中的 `main`，并把任务 `script` 设置为 `business.my_task`。`script/requirements.lock` 只锁定公共依赖，用户脚本增加的第三方依赖由节点运维人员安装到对应解释器环境。
+
+构建和启动脚本会按 `script/` 的当前内容复制到 `dist/script/`，因此本地 `business/` 会随部署目录保留；业务文件及其版本管理由用户自行负责。
 
 ## 配置
 

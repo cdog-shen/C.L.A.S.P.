@@ -19,4 +19,12 @@ uv pip install --python .venv/bin/python -r script/requirements.lock
 
 Python entry points are `run_task(params: dict) -> dict`. The shared importable libraries remain under `script/util/`.
 
+## User business scripts
+
+`script/business/` belongs to the node operator. It is not a submodule and does not require an external script repository. Git keeps only the empty directory through `.gitkeep`; all other files in it are ignored so repository updates do not track or replace user scripts. Shared libraries belong in `script/util/`, and public examples belong in `script/example/`.
+
+To add a task, copy `script/template/business_script.py` to `script/business/my_task.py`, implement `main`, and submit the task with `script` set to `business.my_task`. The lock file covers shared dependencies only; operators install any additional dependencies into the appropriate interpreter profile.
+
+Build and startup scripts copy the current `script/` tree to `dist/script/`, preserving the local `business/` directory in the deployment layout. Users remain responsible for their business files, versions, and extra dependencies.
+
 Scripts use `/km/watchman` by default. Set `WATCHMAN_API_ROOT=""` for direct Watchman access, producing `/api/auth/login` and `/api/auth/me/{uid}`. Authorization is normalized to `Bearer <token>`.

@@ -34,5 +34,6 @@ crates/jc-commander/.cargo/config.toml
 **/file_agent.toml
 **/yell_backend.toml
 
-# business script
-**/script/business
+# user-owned business scripts; keep only the empty directory
+**/script/business/*
+!**/script/business/.gitkeep

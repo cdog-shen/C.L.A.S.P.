@@ -34,6 +34,7 @@ C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）是一个 Rus
 `web/` 是基于 ReAnt 的 React 19 + Vite 7 + Ant Design 6 Web 前端，独立使用 npm，不属于 Cargo workspace，不交付 Next/MUI 或 Tauri 壳。
 它是独立仓库 C.L.A.S.P.Web 的 Git submodule，默认地址见 `.gitmodules`；主仓库只固定 Web 提交，不直接跟踪前端文件。
 GitHub/Gitea workflow 因平台约束分别保留在 `.github/workflows/` 与 `.gitea/workflows/`。
+`crates/jc-worker/script/business/` 是用户自有业务脚本目录，不作为 submodule，也不跟踪其中的业务文件；仓库仅保留 `.gitkeep` 和 `script/template/` 中的公共模板。
 
 ## 构建与检查命令
 
