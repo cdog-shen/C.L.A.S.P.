@@ -54,7 +54,14 @@ def main(runner: run) -> Tuple[int, str, dict | list[dict]]:
                     "info": cloud_data.get("data"),
                 },
             )
-        elif len(current_data.get("data").get("data")) == 0:
+        current_records = current_data.get("data")
+        if not isinstance(current_records, list):
+            return (
+                500,
+                "CMDB",
+                {"api": "table_query", "info": "query data is not a record list"},
+            )
+        if not current_records:
             new_resp = cmdb.call(
                 cmdb.Operation.new,
                 "light_ecs",
@@ -98,7 +105,7 @@ def main(runner: run) -> Tuple[int, str, dict | list[dict]]:
                 cmdb.Operation.update,
                 "light_ecs",
                 {
-                    "id": current_data.get("data").get("data")[0].get("id"),
+                    "id": current_records[0].get("id"),
                     "instance_id": instance.get("InstanceId"),
                     "instance_name": instance.get("InstanceName"),
                     "instance_type": None,

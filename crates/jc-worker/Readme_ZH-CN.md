@@ -21,6 +21,27 @@ Worker 是稳定节点上的 MQ 消费者和 Executor 监督器，不直接加�
 
 构建和启动脚本会按 `script/` 的当前内容复制到 `dist/script/`，因此本地 `business/` 会随部署目录保留；业务文件及其版本管理由用户自行负责。
 
+## CMDB 直连客户端
+
+`script/util/cmdb.py` 直接调用 `POST {CMDB_API_ROOT}/table/{query,new,update,delete}`，不再使用 Watchman 的旧中枢转发接口。默认 API 根为 `http://127.0.0.1:9006/api`；使用反向代理或其他 CMDB 实例时，将 `CMDB_API_ROOT` 配置为完整 API 根。
+
+鉴权优先读取 `WATCHMAN_JWT`，否则使用服务管理器注入的 `OP_USERNAME` 和 `OP_PASSWD` 登录，不再提供内置账号默认值或固定用户 ID。收到 401 时，仅在配置了账号凭据的情况下重新登录并重试一次；目标 API 仍负责逐请求验证 token。`WATCHMAN_API_ROOT` 保持路径前缀语义，直连本机 Watchman 时设为空字符串。TLS 验证默认启用，可通过 `CMDB_CA_BUNDLE` 指定私有 CA。
+
+保留 `call(operation, table, param)` 调用形式。访问发现的普通表时传入 `schema="cmdb_data"`；查询分页使用 `options={"limit":100,"offset":0,"order_by":"id","order":"asc"}`。受管动态模型不需要 `schema`。查询响应的记录数组直接位于 `data`，调用方必须先检查 `code`。账号密码不得写入脚本或提交到版本库。
+
+## 可运行示例
+
+`script/example/` 提供以下仅使用 Python 标准库的示例，不依赖 Watchman、CMDB、云账号或其他外部服务，可直接在 Web 的“任务分发”页执行：
+
+| `script` | 示例 `params` | 用途 |
+|---|---|---|
+| `example.hello` | `{"name":"CLASP"}` | 参数读取和结构化返回；`print` 内容只进入日志 |
+| `example.environment_info` | `{}` | 查看节点、CPython 版本、venv 路径和 Executor PID |
+| `example.number_stats` | `{"numbers":[1,2,3.5]}` | 数组参数、数值计算及参数校验 |
+| `example.sleep` | `{"seconds":1}` | 异步执行和 `execution_timeout_ms` 硬超时验证 |
+
+`example.number_stats` 在参数无效时返回 `code=400`。`example.sleep` 接受 0–60 秒；将任务的 `execution_timeout_ms` 设置为小于睡眠时间的值可验证超时终止，但预期任务状态为失败。
+
 ## 配置
 
 ```toml
@@ -64,7 +85,7 @@ uv pip install --python .venv/bin/python -r script/requirements.lock
 
 不同解释器环境分别安装兼容依赖。运行时不自动执行 pip/uv，也不自动执行数据库迁移。
 
-脚本默认通过 `/km/watchman` 访问 Watchman；直连 Watchman 时，在 Worker 环境变量中设置 `WATCHMAN_API_ROOT=""`，使登录路径变为 `/api/auth/login`、`/api/auth/me/{uid}`。Bearer scheme 统一按 `Bearer <token>` 发送。
+脚本默认通过 `/km/watchman` 访问 Watchman，`util.auth` 统一使用 `Bearer <token>`；直连本机 Watchman 和 CMDB 的配置见上文“CMDB 直连客户端”。
 
 ## 检查
 

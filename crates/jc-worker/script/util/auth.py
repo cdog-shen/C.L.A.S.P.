@@ -1,78 +1,93 @@
-import requests
 import os
+import time
+
+import requests
 
 WATCHMAN_HOST = os.getenv("WATCHMAN_HOST", "127.0.0.1")
-WATCHMAN_PORT = os.getenv("WATCHMAN_PORT", 8000)
+WATCHMAN_PORT = os.getenv("WATCHMAN_PORT", "8000")
 WATCHMAN_SSL = os.getenv("WATCHMAN_SSL", "disable").lower() == "enable"
-WATCHMAN_VERIFY = os.getenv("WATCHMAN_VERIFY", "disable").lower() == "enable"
+WATCHMAN_VERIFY = os.getenv("WATCHMAN_VERIFY", "enable").lower() == "enable"
 WATCHMAN_API_ROOT = os.getenv("WATCHMAN_API_ROOT", "/km/watchman")
-CHECK_URL = f"{'https' if WATCHMAN_SSL else 'http'}://{WATCHMAN_HOST}:{WATCHMAN_PORT}{WATCHMAN_API_ROOT}/api/auth/me/2"
 LOGIN_URL = f"{'https' if WATCHMAN_SSL else 'http'}://{WATCHMAN_HOST}:{WATCHMAN_PORT}{WATCHMAN_API_ROOT}/api/auth/login"
-OP_USERNAME = os.getenv("OP_USERNAME", "script_caller")
-OP_PASSWD = os.getenv("OP_PASSWD", "script_caller")
-JWT = os.getenv("WATCHMAN_JWT")
 HTTP_TIMEOUT = (3, 15)
+JWT = os.getenv("WATCHMAN_JWT") or None
 
 
-def login():
+def _normalize_token(token: str | None) -> str | None:
+    if not token or not token.strip():
+        return None
+    token = token.strip()
+    return token if token.startswith("Bearer ") else f"Bearer {token}"
+
+
+def has_credentials() -> bool:
+    return bool(os.getenv("OP_USERNAME")) and bool(os.getenv("OP_PASSWD"))
+
+
+def login() -> str:
     global JWT
-    count = 0
-    while True:
-        payload = {"username": f"{OP_USERNAME}", "passwd": f"{OP_PASSWD}"}
-        headers = {"content-type": "application/json"}
 
-        response = requests.request(
-            "POST", LOGIN_URL, json=payload, headers=headers, verify=WATCHMAN_VERIFY,
-            timeout=HTTP_TIMEOUT,
+    username = os.getenv("OP_USERNAME")
+    password = os.getenv("OP_PASSWD")
+    if not username or not password:
+        raise RuntimeError(
+            "Set WATCHMAN_JWT or both OP_USERNAME and OP_PASSWD for Watchman authentication"
         )
+
+    last_error = "unknown login failure"
+    for attempt in range(3):
         try:
-            resp_json = response.json()
-        except Exception as e:
-            raise Exception(f"login error, not json response {response.text}") from e
-
-        if resp_json.get("code", 500) != 200:
-            count += 1
-            if count > 3:
-                raise Exception(f"login error {resp_json}")
+            response = requests.post(
+                LOGIN_URL,
+                json={"username": username, "passwd": password},
+                verify=WATCHMAN_VERIFY,
+                timeout=HTTP_TIMEOUT,
+            )
+            payload = response.json()
+        except (requests.RequestException, ValueError) as error:
+            last_error = str(error)
+        else:
+            if not isinstance(payload, dict):
+                last_error = "login response is not a JSON object"
+            elif response.status_code == 200 and payload.get("code") == 200:
+                data = payload.get("data")
+                token = data.get("token") if isinstance(data, dict) else None
+                if not isinstance(token, str) or not token.strip():
+                    raise RuntimeError("Watchman login response is missing a token")
+                bearer = _normalize_token(token)
+                if bearer is None:
+                    raise RuntimeError("Watchman login response is missing a token")
+                JWT = bearer
+                os.environ["WATCHMAN_JWT"] = bearer
+                return bearer
             else:
-                continue
-
-        elif resp_json.get("code", 500) == 200:
-            jwt_str = f"Bearer {resp_json.get('data').get('token')}"
-            os.environ["WATCHMAN_JWT"] = jwt_str
-            JWT = jwt_str
-            break
-
-
-def JWT_check():
-    global JWT
-    count = 0
-
-    while True:
-        if JWT is None:
-            login()
-
-        headers = {"Authorization": f"{JWT}"}
-
-        response = requests.request(
-            "GET", CHECK_URL, headers=headers, verify=WATCHMAN_VERIFY,
-            timeout=HTTP_TIMEOUT,
-        )
-        resp_status = response.status_code
-
-        if resp_status != 200:
-            count += 1
-            if count > 3:
-                raise Exception(
-                    f"Check error: status={resp_status}, body={response.text}"
+                last_error = (
+                    f"HTTP {response.status_code}, response code {payload.get('code', 'unknown')}"
                 )
-            else:
-                JWT = None
-                os.environ["WATCHMAN_JWT"] = ""
-                continue
 
-        elif resp_status == 200:
-            break
+        if attempt < 2:
+            time.sleep(0.1 * (attempt + 1))
 
-if __name__ == "main":
-    JWT_check()
+    raise RuntimeError(f"Watchman login failed: {last_error}")
+
+
+def get_bearer_token() -> str:
+    global JWT
+
+    token = _normalize_token(os.getenv("WATCHMAN_JWT"))
+    if token:
+        JWT = token
+        return token
+    return login()
+
+
+def refresh_bearer_token() -> str:
+    global JWT
+
+    JWT = None
+    os.environ.pop("WATCHMAN_JWT", None)
+    return login()
+
+
+def JWT_check() -> str:
+    return get_bearer_token()
