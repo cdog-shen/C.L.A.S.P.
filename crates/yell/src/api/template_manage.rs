@@ -41,14 +41,6 @@ pub async fn get_template_help(
     template_help(query.get("name"), &pool).await
 }
 
-/// POST /api/template/help - 同上（body 传 name）
-pub async fn post_template_help(
-    req: web::Json<Map<String, Value>>,
-    pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
-) -> Result<HttpResponse, MailManErrResponser> {
-    template_help(req.get("name"), &pool).await
-}
-
 /// 清洗 name 参数（缺失或非字符串返回 400）并调用编排层获取模拟渲染示例
 async fn template_help(
     name: Option<&Value>,
@@ -115,7 +107,7 @@ pub async fn create_template(
     }
 }
 
-/// POST /api/template/update - 更新模板
+/// PATCH /api/template/update - 更新模板
 pub async fn update_template(
     req: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
@@ -159,7 +151,7 @@ pub async fn update_template(
     }
 }
 
-/// POST /api/template/delete - 删除模板
+/// DELETE /api/template/delete - 删除模板
 pub async fn delete_template(
     req: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

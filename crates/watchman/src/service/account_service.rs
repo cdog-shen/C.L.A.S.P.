@@ -11,7 +11,7 @@ use share_lib::data_structure::{MailManErr, MailManOk};
 use crate::{
     config::server::GLOBAL_CONFIG,
     infra::ldap,
-    model::{access::*, group::*, service::*, user::*, user_token::*},
+    model::{access::*, group::*, subsys::*, user::*, user_token::*},
 };
 
 /// token Response json data
@@ -414,11 +414,11 @@ pub async fn get_me(
         },
     };
 
-    let user_service_info = match ServiceModel::get_services_by_id(
+    let user_subsys_info = match SubsysModel::get_meta_by_ids(
         &user_access_info
             .iter()
-            .map(|access| access.service_id)
-            .collect(),
+            .map(|access| access.subsys_id)
+            .collect::<Vec<i32>>(),
         &mut pool.get().unwrap(),
     ) {
         Ok(usi) => usi,
@@ -449,7 +449,7 @@ pub async fn get_me(
             "ubi": &user_basic_info,
             "ugi": &user_group_info,
             "uai": &user_access_info,
-            "usi": &user_service_info,
+            "usi": &user_subsys_info,
         }
     }))
 }

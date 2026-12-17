@@ -47,25 +47,24 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /table/query:
-    post:
+    get:
       summary: 查询表数据
       description: "根据表名和查询条件获取记录。支持的表: lighthouse, cloudserver_instance, logservice_topic"
       operationId: queryTable
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [table, query]
-              properties:
-                table:
-                  type: string
-                  enum: [lighthouse, cloudserver_instance, logservice_topic]
-                  description: 表名
-                query:
-                  type: object
-                  description: 查询条件(JSON对象，字段为列名，值为匹配值)
+      parameters:
+        - name: table
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [lighthouse, cloudserver_instance, logservice_topic]
+            description: 表名
+        - name: query
+          in: query
+          schema:
+            type: string
+            description: JSON 编码的查询条件对象，字段为列名，值为匹配值；缺省为 {}
+          example: '{"instance_name":"demo"}'
       responses:
         "200":
           description: 查询结果
@@ -102,7 +101,7 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /table/update:
-    post:
+    patch:
       summary: 更新记录
       description: 更新指定表中的记录
       operationId: updateTable
@@ -134,7 +133,7 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /table/delete:
-    post:
+    delete:
       summary: 删除记录
       description: 删除指定表中的记录
       operationId: deleteTable

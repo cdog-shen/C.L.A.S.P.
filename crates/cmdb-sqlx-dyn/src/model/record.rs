@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
 use sqlx::{PgPool, Postgres, QueryBuilder, types::Json};
 
@@ -13,12 +13,20 @@ use super::{
 const DEFAULT_QUERY_LIMIT: i64 = 100;
 const MAX_QUERY_LIMIT: i64 = 1000;
 
+fn deserialize_query_filters<'de, D>(deserializer: D) -> Result<Map<String, Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = String::deserialize(deserializer)?;
+    serde_json::from_str(&raw).map_err(serde::de::Error::custom)
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableQueryRequest {
     pub table: String,
     pub schema: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_query_filters")]
     pub query: Map<String, Value>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,

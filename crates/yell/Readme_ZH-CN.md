@@ -58,15 +58,14 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 |  资源   | 支持的方法 | 功能         | 备注                                                              |
 | :-----: | :--------: | :----------- | :---------------------------------------------------------------- |
 |   /get  |   `GET`    | 获取模板列表 | 支持 query 过滤; `is_enabled` 传 `"true"`/`"false"` 字符串即可 |
-|  /help  | `GET` `POST` | 获取指定模板的模拟渲染示例 | 见下文 [模板帮助](#模板帮助) |
+|  /help  |   `GET`    | 获取指定模板的模拟渲染示例 | 见下文 [模板帮助](#模板帮助) |
 |   /new  |   `POST`   | 创建模板     | 分渠道模板体: `smtp` / `bark` / `gotify` / `teams_hook` / `webhook` |
-| /update |   `POST`   | 更新模板     | 需要 `id`                                                         |
-| /delete |   `POST`   | 删除模板     | 需要 `id`                                                         |
+| /update |  `PATCH`   | 更新模板     | 需要 `id`                                                         |
+| /delete |  `DELETE`  | 删除模板     | 需要 `id`                                                         |
 
 #### 模板帮助
 
-`GET /api/template/help?name=<模板名>` 或
-`POST /api/template/help`, JSON body 为 `{"name": "<模板名>"}`.
+`GET /api/template/help?name=<模板名>`.
 
 返回该模板按渠道分组的模拟渲染 JSON 示例 (以 `MailManOk` 包装, 载荷在 `data` 字段). 渲染规则
 (实现于 `service/template_render.rs::render_example`):
@@ -77,7 +76,7 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 
 错误响应: `name` 缺失或非字符串返回 `400`; 模板不存在或已禁用返回 `404`.
 
-示例 — `POST /api/template/help`, body 为 `{"name": "webhook_json"}`
+示例 — `GET /api/template/help?name=webhook_json`
 (迁移预置模板, 仅配置了 `webhook` 渠道):
 
 ```json
@@ -105,7 +104,7 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 |  资源   | 支持的方法 | 功能             | 备注                                                  |
 | :-----: | :--------: | :--------------- | :---------------------------------------------------- |
 |   /get  |   `GET`    | 获取渠道配置列表 |                                                       |
-| /update |   `POST`   | 更新渠道实例配置 | 需要 `channel_type`、`name` (实例名) 和 `config_json` |
+| /update |  `PATCH`   | 更新渠道实例配置 | 需要 `channel_type`、`name` (实例名) 和 `config_json` |
 
 ### /alias
 
@@ -113,8 +112,8 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 | :-----: | :--------: | :----------- | :-------------------------- |
 |   /get  |   `GET`    | 获取所有别名 |                             |
 |   /new  |   `POST`   | 创建别名     | 需要 `name` 和 `recipients`; 每个元素的 `recipient` 必须是非空数组 (元素类型按渠道定: string, `teams_hook` 为对象) |
-| /update |   `POST`   | 更新别名     | 需要 `id`                   |
-| /delete |   `POST`   | 删除别名     | 需要 `id`                   |
+| /update |  `PATCH`   | 更新别名     | 需要 `id`                   |
+| /delete |  `DELETE`  | 删除别名     | 需要 `id`                   |
 
 ## 支持的渠道
 

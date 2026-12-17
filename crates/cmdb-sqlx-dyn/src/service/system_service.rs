@@ -51,7 +51,6 @@ pub fn register_help() -> Result<MailManOk<'static, Value>, MailManErr<'static, 
         "url": format!("http://{listen_addr}:{listen_port}"),
         "token": subsys_uuid,
         "is_enable": true,
-        "relate_service_id": 0,
     });
 
     Ok(MailManOk::new(

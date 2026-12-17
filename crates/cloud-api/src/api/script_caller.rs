@@ -3,7 +3,7 @@ use diesel::{
     PgConnection,
     r2d2::{ConnectionManager, Pool},
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use share_lib::data_structure::MailManErr;
 use share_lib::err_mapping::MailManErrResponser;
 
@@ -43,7 +43,7 @@ pub async fn run(
 }
 
 // get cloud api script
-pub async fn get(req: web::Json<Value>) -> Result<HttpResponse, MailManErrResponser> {
+pub async fn get(req: web::Query<Map<String, Value>>) -> Result<HttpResponse, MailManErrResponser> {
     let bad_request = |field: &str| {
         MailManErrResponser::mapping_from_mme(MailManErr::new(
             400,

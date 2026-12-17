@@ -26,7 +26,7 @@ pub async fn get_channel_configs(
     }
 }
 
-/// POST /api/channel/update - 更新通道配置
+/// PATCH /api/channel/update - 更新通道配置
 pub async fn update_channel_config(
     req: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

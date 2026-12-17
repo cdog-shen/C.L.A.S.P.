@@ -45,12 +45,11 @@ pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
     let url = format!("http://{listen_addr}:{listen_port}");
 
     // 字段集对齐 watchman SubsysInfo::from_map / new_subsys：
-    // subsys_name / url / token 必填，relate_service_id 默认 0，is_enable 预置 true
+    // subsys_name / url / token 必填，is_enable 预置 true
     let payload = json!({
         "subsys_name": register_name,
         "url": url,
         "token": subsys_uuid,
-        "relate_service_id": 0,
         "is_enable": true,
     });
 

@@ -7,9 +7,9 @@ use std::path::PathBuf;
 
 use crate::service::file_manage;
 
-// POST api/file/check
+// GET api/file/check
 pub async fn check(
-    data: web::Json<Map<String, Value>>,
+    data: web::Query<Map<String, Value>>,
     root: web::Data<PathBuf>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let data = data.into_inner();
@@ -31,7 +31,7 @@ pub async fn check(
     }
 }
 
-// POST api/file/download
+// GET api/file/download
 pub async fn download(
     data: web::Path<String>,
     root: web::Data<PathBuf>,
@@ -49,7 +49,7 @@ pub async fn download(
     }
 }
 
-// POST api/file/delete
+// DELETE api/file/delete
 pub async fn delete(
     data: web::Json<Map<String, Value>>,
     root: web::Data<PathBuf>,

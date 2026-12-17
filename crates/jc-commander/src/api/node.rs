@@ -18,7 +18,7 @@ pub struct InspectRequest {
 }
 
 pub async fn list(
-    filter: web::Json<NodeFilter>,
+    filter: web::Query<NodeFilter>,
     registry: web::Data<std::sync::Arc<NodeRegistry>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let filter = filter.into_inner();
@@ -41,7 +41,7 @@ pub async fn list(
 }
 
 pub async fn inspect(
-    request: web::Json<InspectRequest>,
+    request: web::Query<InspectRequest>,
     registry: web::Data<std::sync::Arc<NodeRegistry>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let request = request.into_inner();

@@ -3,12 +3,7 @@
 @token = uuid xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
 ### check file exists
-POST {{baseurl}}/check HTTP/1.1
-Content-Type: application/json
-
-{
-    "path": "/path/to/file.txt"
-}
+GET {{baseurl}}/check?file=%2Fpath%2Fto%2Ffile.txt HTTP/1.1
 
 ### download file
 GET {{baseurl}}/download/path/to/file.txt HTTP/1.1
@@ -29,9 +24,9 @@ Content-Disposition: form-data; name="path"
 ------boundary--
 
 ### delete file
-POST {{baseurl}}/delete HTTP/1.1
+DELETE {{baseurl}}/delete HTTP/1.1
 Content-Type: application/json
 
 {
-    "path": "/path/to/file.txt"
+    "file": "/path/to/file.txt"
 }

@@ -12,7 +12,7 @@ static BAD_REQUEST_CODE: u8 = 1;
 #[diesel(table_name = access_table)]
 pub struct AccessModel {
     pub id: i32,
-    pub service_id: i32,
+    pub subsys_id: i32,
     pub group_id: i32,
     pub group_access: i16,
     pub is_enable: bool,
@@ -24,7 +24,7 @@ pub struct AccessModel {
 #[diesel(table_name = access_table)]
 pub struct AccessInfo {
     pub id: Option<i32>,
-    pub service_id: Option<i32>,
+    pub subsys_id: Option<i32>,
     pub group_id: Option<i32>,
     pub group_access: Option<i16>,
     pub is_enable: Option<bool>,
@@ -39,7 +39,7 @@ impl AccessInfo {
                 Some(value) => value.as_i64().map(|v| v as i32),
                 None => None,
             },
-            service_id: match map.get("service_id") {
+            subsys_id: match map.get("subsys_id") {
                 Some(value) => value.as_i64().map(|v| v as i32),
                 None => None,
             },
@@ -73,9 +73,9 @@ impl AccessModel {
 
         for (q_k, q_v) in filter.iter() {
             match q_k.as_str() {
-                "service_id" => {
+                "subsys_id" => {
                     if let Some(value) = q_v.as_i64() {
-                        query = query.filter(service_id.eq(value as i32));
+                        query = query.filter(subsys_id.eq(value as i32));
                     }
                 }
                 "group_id" => {

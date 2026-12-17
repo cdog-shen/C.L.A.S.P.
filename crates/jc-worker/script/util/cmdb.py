@@ -1,3 +1,4 @@
+import json
 import os
 from enum import Enum
 
@@ -28,11 +29,28 @@ class Operation(str, Enum):
 
 def _request(operation: Operation, payload: dict, token: str) -> requests.Response:
     url = f"{CMDB_API_ROOT}/table/{operation.value}"
+    headers = {"Authorization": token}
     try:
-        return requests.post(
+        if operation == Operation.query:
+            params = dict(payload)
+            params["query"] = json.dumps(params["query"], separators=(",", ":"))
+            return requests.get(
+                url,
+                params=params,
+                headers=headers,
+                verify=CMDB_CA_BUNDLE or CMDB_VERIFY,
+                timeout=HTTP_TIMEOUT,
+            )
+        method = {
+            Operation.new: "POST",
+            Operation.update: "PATCH",
+            Operation.delete: "DELETE",
+        }[operation]
+        return requests.request(
+            method,
             url,
             json=payload,
-            headers={"Authorization": token},
+            headers=headers,
             verify=CMDB_CA_BUNDLE or CMDB_VERIFY,
             timeout=HTTP_TIMEOUT,
         )

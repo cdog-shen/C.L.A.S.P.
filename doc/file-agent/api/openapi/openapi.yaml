@@ -74,20 +74,16 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /file/check:
-    post:
+    get:
       summary: 检查文件是否存在
       operationId: checkFile
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [path]
-              properties:
-                path:
-                  type: string
-                  description: 文件路径
+      parameters:
+        - name: file
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 文件路径
       responses:
         "200":
           description: 检查结果
@@ -144,7 +140,7 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /file/delete:
-    post:
+    delete:
       summary: 删除文件
       operationId: deleteFile
       requestBody:
@@ -153,9 +149,9 @@ paths:
           application/json:
             schema:
               type: object
-              required: [path]
+              required: [file]
               properties:
-                path:
+                file:
                   type: string
                   description: 文件路径
       responses:
@@ -167,20 +163,16 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /directory/check:
-    post:
+    get:
       summary: 检查目录是否存在
       operationId: checkDirectory
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [path]
-              properties:
-                path:
-                  type: string
-                  description: 目录路径
+      parameters:
+        - name: file
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 目录路径
       responses:
         "200":
           description: 检查结果
@@ -190,20 +182,16 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /directory/list:
-    post:
+    get:
       summary: 列出目录内容
       operationId: listDirectory
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [path]
-              properties:
-                path:
-                  type: string
-                  description: 目录路径
+      parameters:
+        - name: file
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 目录路径
       responses:
         "200":
           description: 目录内容列表

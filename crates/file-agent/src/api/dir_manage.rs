@@ -8,9 +8,9 @@ use share_lib::err_mapping::MailManErrResponser;
 
 use crate::service::dir_manage;
 
-// POST api/directory/check
+// GET api/directory/check
 pub async fn check(
-    data: web::Json<Map<String, Value>>,
+    data: web::Query<Map<String, Value>>,
     root: web::Data<PathBuf>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let data = data.into_inner();
@@ -32,9 +32,9 @@ pub async fn check(
     }
 }
 
-// POST api/directory/list
+// GET api/directory/list
 pub async fn list(
-    data: web::Json<Map<String, Value>>,
+    data: web::Query<Map<String, Value>>,
     root: web::Data<PathBuf>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let data = data.into_inner();

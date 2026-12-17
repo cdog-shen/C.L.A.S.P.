@@ -15,7 +15,6 @@ use share_lib::data_structure::{MailManErr, MailManOk};
 use crate::model::{
     access::AccessModel,
     group::GroupModel,
-    service::ServiceModel,
     subsys::SubsysModel,
     user::UserModel,
     user_token::{TokenModel, UserToken},
@@ -111,57 +110,82 @@ pub async fn authenticate(
     Ok(AuthIdentity { uid, username })
 }
 
-/// 资源权限判定（与原 PermissionCheck 中间件判定逻辑一致）
-///
-/// 成功返回权限值（2=读写 1=只读）；失败语义：
-/// - 权限链 DB 查询失败 -> 500
-/// - 权限为 0，或权限为 1 且非 GET 请求 -> 403
-pub async fn authorize(
+async fn authorize_with_conn(
     uid: i32,
-    path: &str,
+    subsys_id: i32,
     method: &Method,
-    pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
+    conn: &mut PgConnection,
 ) -> Result<i32, MailManErr<'static, String>> {
-    let mut conn = match pool.get() {
-        Ok(c) => c,
-        Err(e) => {
-            return Err(MailManErr::new(
-                500,
-                "Internal Server Error",
-                Some(format!("db pool error: {e}")),
-                1,
-            ));
-        }
-    };
-
-    let gids = GroupModel::get_groups_by_uid(uid, &mut conn).unwrap_or_default();
+    let gids = GroupModel::get_groups_by_uid(uid, conn).unwrap_or_default();
     let gid_vec: Vec<i32> = gids.into_iter().map(|g| g.id).collect();
-    let sids = ServiceModel::get_sids_by_route(path, &mut conn).unwrap_or_default();
-
-    let perm = match AccessModel::get_max_permission(&gid_vec, &sids, &mut conn) {
+    let perm = match AccessModel::get_max_permission(&gid_vec, &[subsys_id], conn) {
         Ok(p) => p,
         Err(e) => {
             return Err(MailManErr::new(500, "Internal Server Error", Some(e.1), 1));
         }
     };
 
-    // 2=读写放行；1=只读仅放行 GET；其余拒绝
     let allowed = match perm {
         2 => true,
         1 => *method == Method::GET,
         _ => false,
     };
-
     if !allowed {
         return Err(MailManErr::new(
             403,
             "Forbidden",
-            Some("User has no permissions on the resource".to_string()),
+            Some("User has no permissions on the subsystem".to_string()),
             1,
         ));
     }
 
     Ok(perm as i32)
+}
+
+fn db_pool_error(error: impl std::fmt::Display) -> MailManErr<'static, String> {
+    MailManErr::new(
+        500,
+        "Internal Server Error",
+        Some(format!("db pool error: {error}")),
+        1,
+    )
+}
+
+async fn authorize_by_name(
+    uid: i32,
+    subsys_name: &str,
+    method: &Method,
+    pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
+) -> Result<i32, MailManErr<'static, String>> {
+    let mut conn = pool.get().map_err(db_pool_error)?;
+    let subsys =
+        SubsysModel::get_enable_by_name(&subsys_name.to_string(), &mut conn).map_err(|msg| {
+            match msg.0 {
+                1 => MailManErr::new(
+                    403,
+                    "Forbidden",
+                    Some("Subsystem not found or disabled".to_string()),
+                    1,
+                ),
+                _ => MailManErr::new(500, "Internal Server Error", Some(msg.1), 1),
+            }
+        })?;
+    authorize_with_conn(uid, subsys.id, method, &mut conn).await
+}
+
+/// Watchman 自身 API 使用内置 watchman 子系统，旧代理使用路径中的目标子系统。
+pub async fn authorize(
+    uid: i32,
+    path: &str,
+    method: &Method,
+    pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
+) -> Result<i32, MailManErr<'static, String>> {
+    let subsys_name = path
+        .strip_prefix("/api/subsystem_call/")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|name| !name.is_empty())
+        .unwrap_or("watchman");
+    authorize_by_name(uid, subsys_name, method, pool).await
 }
 
 /// 调用方子系统认证（供 /api/auth/verify 使用）
@@ -231,18 +255,17 @@ pub async fn authenticate_subsys(
     Ok(subsys)
 }
 
-/// 回源鉴权：目标资源权限判定 + 结果组装（供 /api/auth/verify 使用）
-///
-/// 用户 token 认证已由 JwtAuth 中间件完成、子系统 name/uuid 匹配已由
-/// handler 完成，此处仅对 body 内目标 path/method 做权限判定
+/// 回源鉴权：子系统权限判定 + 结果组装（供 /api/auth/verify 使用）。
+/// 用户身份与子系统 name/uuid 已由上游校验，这里直接按子系统 ID 和请求 method 授权。
 pub async fn verify<'a>(
     uid: i32,
     username: String,
-    path: &str,
+    subsys_id: i32,
     method: &Method,
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, VerifyResult>, MailManErr<'a, String>> {
-    let permission = authorize(uid, path, method, pool).await?;
+    let mut conn = pool.get().map_err(db_pool_error)?;
+    let permission = authorize_with_conn(uid, subsys_id, method, &mut conn).await?;
 
     Ok(MailManOk::new(
         200,

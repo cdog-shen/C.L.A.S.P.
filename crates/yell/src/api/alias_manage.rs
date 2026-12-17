@@ -80,7 +80,7 @@ pub async fn create_alias(
     }
 }
 
-/// POST /api/alias/update - 更新 alias
+/// PATCH /api/alias/update - 更新 alias
 pub async fn update_alias(
     req: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
@@ -128,7 +128,7 @@ pub async fn update_alias(
     }
 }
 
-/// POST /api/alias/delete - 删除 alias
+/// DELETE /api/alias/delete - 删除 alias
 pub async fn delete_alias(
     req: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

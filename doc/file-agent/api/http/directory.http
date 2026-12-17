@@ -3,17 +3,7 @@
 @token = uuid xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 
 ### check directory exists
-POST {{baseurl}}/check HTTP/1.1
-Content-Type: application/json
-
-{
-    "path": "/path/to/dir"
-}
+GET {{baseurl}}/check?file=%2Fpath%2Fto%2Fdir HTTP/1.1
 
 ### list directory contents
-POST {{baseurl}}/list HTTP/1.1
-Content-Type: application/json
-
-{
-    "path": "/path/to/dir"
-}
+GET {{baseurl}}/list?file=%2Fpath%2Fto%2Fdir HTTP/1.1

@@ -102,20 +102,10 @@ Content-Type: application/json
 - 不传 `schema`：访问 `cmdb_data` 中已注册且激活的动态模型，保持原协议兼容。
 - 传入 `schema`：直接访问该 schema 下实时发现的表，无需注册模型，例如 `"schema":"external_app","table":"account"`。
 
-未知字段、错误类型和非法标识符返回 400，不会静默丢弃。查询支持等值过滤、分页和单字段排序。`limit` 默认 100、最大 1000，`offset` 默认 0；`order_by` 默认使用首个主键列，没有主键时使用首列，`order` 可选 `asc`/`desc`：
+未知字段、错误类型和非法标识符返回 400，不会静默丢弃。查询支持等值过滤、分页和单字段排序。`limit` 默认 100、最大 1000，`offset` 默认 0；`order_by` 默认使用首个主键列，没有主键时使用首列，`order` 可选 `asc`/`desc`；过滤对象 `query` 需 JSON 编码后放入查询参数：
 
 ```http
-POST /api/table/query
-Content-Type: application/json
-
-{
-  "table": "asset_table",
-  "query": {"name": "server-a"},
-  "limit": 100,
-  "offset": 0,
-  "order_by": "id",
-  "order": "asc"
-}
+GET /api/table/query?table=asset_table&query=%7B%22name%22%3A%22server-a%22%7D&limit=100&offset=0&order_by=id&order=asc
 ```
 
 新增记录：
@@ -133,7 +123,7 @@ Content-Type: application/json
 按 ID 更新一行，`id` 不会被作为普通字段更新：
 
 ```http
-POST /api/table/update
+PATCH /api/table/update
 Content-Type: application/json
 
 {
@@ -145,7 +135,7 @@ Content-Type: application/json
 按 ID 删除一行：
 
 ```http
-POST /api/table/delete
+DELETE /api/table/delete
 Content-Type: application/json
 
 {
@@ -157,7 +147,7 @@ Content-Type: application/json
 外部表按真实主键更新和删除，主键字段放在 `update` / `delete` 对象中，支持文本等非整数主键及复合主键；没有主键的表只允许插入和查询，拒绝更新和删除。identity/generated 列只读，其他默认值列可省略，PostgreSQL 负责实际类型转换。
 
 ```http
-POST /api/table/update
+PATCH /api/table/update
 Content-Type: application/json
 
 {
@@ -181,9 +171,9 @@ Content-Type: application/json
 
 服务监听 **9006** 端口，以 `cmdb-sqlx-dyn` 为名注册到 watchman。启动前将 `cmdb_sqlx_dyn.template.toml` 复制为进程工作目录下的 `cmdb_sqlx_dyn.toml` 并修改配置。SQLx 连接池采用延迟连接，模板显式使用 `sslmode=disable`。
 
-默认模式使用 watchman Bearer 回源鉴权；应在 watchman 为 `/api/model`、`/api/migration`、`/api/discovery`、`/api/table` 配置资源权限。路径参数会逐级回退到父路径匹配。当前 `/api/table/query` 是 POST，因此在现有 RBAC 规则下需要读写权限。`individual` 模式使用 `Authorization: uuid <subsys_uuid>`。
+默认模式使用 watchman Bearer 回源鉴权。`access_table.subsys_id` 直接关联 `subsystem_table.id`，watchman 检查用户所属组对本子系统 ID 的最高权限与请求 Method：GET 需要只读或读写权限，POST/PATCH/DELETE 需要读写权限。service 中间层和 `relate_service_id` 已通过 migration 移除；升级时需执行对应迁移。`individual` 模式使用 `Authorization: uuid <subsys_uuid>`。
 
-**权限边界：**watchman 只检查路由，不读取 body 中的 schema/表名，因此拥有 `/api/table` 权限的用户可以 CRUD 所有可发现表，当前没有表级、行级或列级权限。数据库账号必须只授予目标业务 schema 的必要权限，不能使用 superuser；发现功能本身不会扩大 PostgreSQL 权限。
+**权限边界：**watchman 不读取 path 或 body 中的 schema/表名，权限粒度为整个子系统。拥有本子系统读写权限的用户可以 CRUD 所有可发现表，当前没有表级、行级或列级权限。数据库账号必须只授予目标业务 schema 的必要权限，不能使用 superuser；发现功能本身不会扩大 PostgreSQL 权限。
 
 ## 检查
 

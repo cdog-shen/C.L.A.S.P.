@@ -1,10 +1,7 @@
 ### vars
 @baseurl = http://localhost:9003/api/cron
 
-POST {{baseurl}}/get HTTP/1.1
-Content-Type: application/json
-
-{"is_enable": true}
+GET {{baseurl}}/get?is_enable=true HTTP/1.1
 
 ### new cron definition
 POST {{baseurl}}/new HTTP/1.1
@@ -25,12 +22,12 @@ Content-Type: application/json
 }
 
 ### partial update
-POST {{baseurl}}/update HTTP/1.1
+PATCH {{baseurl}}/update HTTP/1.1
 Content-Type: application/json
 
 {"id": "cron-uuid", "is_enable": false}
 
-POST {{baseurl}}/delete HTTP/1.1
+DELETE {{baseurl}}/delete HTTP/1.1
 Content-Type: application/json
 
 {"id": "cron-uuid"}

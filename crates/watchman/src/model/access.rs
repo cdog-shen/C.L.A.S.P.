@@ -14,8 +14,8 @@ static BAD_REQUEST_CODE: u8 = 1;
 #[diesel(table_name = access_table)]
 pub struct AccessModel {
     pub id: i32,
-    #[diesel(column_name = service_id)]
-    pub service_id: i32,
+    #[diesel(column_name = subsys_id)]
+    pub subsys_id: i32,
     #[diesel(column_name = group_id)]
     pub group_id: i32,
     #[diesel(column_name = group_access)]
@@ -32,7 +32,7 @@ pub struct AccessModel {
 #[diesel(table_name = access_table)]
 pub struct AccessInfo {
     pub id: Option<i32>,
-    pub service_id: Option<i32>,
+    pub subsys_id: Option<i32>,
     pub group_id: Option<i32>,
     pub group_access: Option<i16>,
     pub is_enable: Option<bool>,
@@ -45,8 +45,8 @@ impl AccessInfo {
         Ok(AccessInfo {
             id: map.get("id").and_then(|v| v.as_i64().map(|i| i as i32)),
 
-            service_id: map
-                .get("service_id")
+            subsys_id: map
+                .get("subsys_id")
                 .and_then(|v| v.as_i64().map(|i| i as i32)),
 
             group_id: map
@@ -97,13 +97,13 @@ impl AccessModel {
         }
     }
 
-    pub fn get_access_by_sids(
-        sid_list: &Vec<i32>,
+    pub fn get_access_by_subsys_ids(
+        subsys_id_list: &Vec<i32>,
         conn: &mut PgConnection,
     ) -> Result<Vec<Self>, (u8, String)> {
         match access_table
             .filter(is_enable.eq(true))
-            .filter(service_id.eq_any(sid_list))
+            .filter(subsys_id.eq_any(subsys_id_list))
             .select(AccessModel::as_select())
             .get_results::<AccessModel>(conn)
         {
@@ -115,14 +115,14 @@ impl AccessModel {
     /// get user's max access
     /// need by middleware
     pub fn get_max_permission(
-        gid_list: &Vec<i32>,
-        sid_list: &Vec<i32>,
+        gid_list: &[i32],
+        subsys_id_list: &[i32],
         conn: &mut PgConnection,
     ) -> Result<i16, (u8, String)> {
         match access_table
             .filter(is_enable.eq(true))
             .filter(group_id.eq_any(gid_list))
-            .filter(service_id.eq_any(sid_list))
+            .filter(subsys_id.eq_any(subsys_id_list))
             .select(AccessModel::as_select())
             .get_results::<AccessModel>(conn)
         {
@@ -148,9 +148,9 @@ impl AccessModel {
 
         for (q_k, q_v) in filter.iter() {
             match q_k.as_str() {
-                "service_id" => {
+                "subsys_id" => {
                     if let Some(value) = q_v.as_i64() {
-                        query = query.filter(service_id.eq(value as i32));
+                        query = query.filter(subsys_id.eq(value as i32));
                     }
                 }
                 "group_id" => {

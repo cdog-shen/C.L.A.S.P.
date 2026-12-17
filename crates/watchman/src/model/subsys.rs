@@ -25,9 +25,6 @@ static BAD_REQUEST_CODE: u8 = 1;
 ///
 ///     update time (datetime %Y-%m-%d %H:%M:%S)
 ///
-/// - relate_service
-///
-///     subsystem combine service id (u32)
 #[derive(Queryable, Selectable, Debug, Serialize, Deserialize, Insertable, AsChangeset)]
 #[diesel(table_name = subsystem_table)]
 pub struct SubsysModel {
@@ -38,8 +35,6 @@ pub struct SubsysModel {
     pub url: String,
     #[diesel(column_name = is_enable)]
     pub is_enable: bool,
-    #[diesel(column_name = relate_service_id)]
-    pub relate_service_id: i32,
     #[diesel(column_name = update_time)]
     pub update_time: chrono::NaiveDateTime,
     #[diesel(column_name = token)]
@@ -53,7 +48,6 @@ pub struct SubsysInfo {
     pub subsys_name: Option<String>,
     pub url: Option<String>,
     pub is_enable: Option<bool>,
-    pub relate_service_id: Option<i32>,
     pub update_time: Option<chrono::NaiveDateTime>,
     pub token: Option<uuid::Uuid>,
 }
@@ -72,10 +66,6 @@ impl SubsysInfo {
                 .and_then(|v| v.as_str().map(|v| v.to_string())),
 
             is_enable: map.get("is_enable").and_then(|v| v.as_bool()),
-
-            relate_service_id: map
-                .get("relate_service_id")
-                .and_then(|v| v.as_i64().map(|i| i as i32)),
 
             token: map
                 .get("token")
@@ -99,6 +89,21 @@ impl SubsysModel {
             .get_results::<SubsysModel>(conn)
         {
             Ok(subsystem_table_data) => Ok(subsystem_table_data),
+            Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow Error: {e}."))),
+        }
+    }
+
+    pub fn get_meta_by_ids(
+        subsys_ids: &[i32],
+        conn: &mut PgConnection,
+    ) -> Result<Vec<Self>, (u8, String)> {
+        match subsystem_table
+            .filter(is_enable.eq(true))
+            .filter(id.eq_any(subsys_ids))
+            .select(SubsysModel::as_select())
+            .get_results::<SubsysModel>(conn)
+        {
+            Ok(subsystems) => Ok(subsystems),
             Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow Error: {e}."))),
         }
     }
@@ -182,11 +187,6 @@ impl SubsysModel {
                     if let Some(value) = q_v.as_str() {
                         let pattern = format!("%{value}%");
                         query = query.filter(url.like(pattern));
-                    }
-                }
-                "relate_service_id" => {
-                    if let Some(value) = q_v.as_i64() {
-                        query = query.filter(relate_service_id.eq(value as i32));
                     }
                 }
                 _ => continue,

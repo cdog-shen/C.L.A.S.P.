@@ -40,7 +40,7 @@ pub async fn new(
     }
 }
 
-// POST /api/account_db/update
+// PATCH /api/account_db/update
 pub async fn update(
     map: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

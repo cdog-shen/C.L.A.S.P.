@@ -102,20 +102,10 @@ These endpoints preserve the four Diesel-version paths and support two target fo
 - Without `schema`: use an activated, registered model in `cmdb_data`, preserving the original protocol.
 - With `schema`: use a live-discovered table directly, without model registration, for example `"schema":"external_app","table":"account"`.
 
-Unknown fields, incompatible types, and invalid identifiers return 400 instead of being silently discarded. Queries support equality filters, pagination, and single-field sorting. `limit` defaults to 100 and is capped at 1000, `offset` defaults to 0, `order_by` defaults to the first primary-key column or the first column when no key exists, and `order` accepts `asc` or `desc`:
+Unknown fields, incompatible types, and invalid identifiers return 400 instead of being silently discarded. Queries support equality filters, pagination, and single-field sorting. `limit` defaults to 100 and is capped at 1000, `offset` defaults to 0, `order_by` defaults to the first primary-key column or the first column when no key exists, and `order` accepts `asc` or `desc`. The `query` filter object is JSON-encoded into a query parameter:
 
 ```http
-POST /api/table/query
-Content-Type: application/json
-
-{
-  "table": "asset_table",
-  "query": {"name": "server-a"},
-  "limit": 100,
-  "offset": 0,
-  "order_by": "id",
-  "order": "asc"
-}
+GET /api/table/query?table=asset_table&query=%7B%22name%22%3A%22server-a%22%7D&limit=100&offset=0&order_by=id&order=asc
 ```
 
 Insert a record:
@@ -133,7 +123,7 @@ Content-Type: application/json
 Update one record by ID; `id` itself is not a mutable field:
 
 ```http
-POST /api/table/update
+PATCH /api/table/update
 Content-Type: application/json
 
 {
@@ -145,7 +135,7 @@ Content-Type: application/json
 Delete one record by ID:
 
 ```http
-POST /api/table/delete
+DELETE /api/table/delete
 Content-Type: application/json
 
 {
@@ -157,7 +147,7 @@ Content-Type: application/json
 Discovered tables are updated and deleted by their actual primary keys, supplied in the `update` / `delete` objects. Text and other non-integer keys, plus composite keys, are supported. Tables without a primary key are insert/query only and reject update/delete. Identity and generated columns are read-only; other defaulted columns can be omitted. PostgreSQL performs the actual type conversion.
 
 ```http
-POST /api/table/update
+PATCH /api/table/update
 Content-Type: application/json
 
 {
@@ -181,9 +171,9 @@ Dynamic SQL schemas, table names, column names, and types come only from model m
 
 The service listens on port **9006** and registers with watchman as `cmdb-sqlx-dyn`. Copy `cmdb_sqlx_dyn.template.toml` to `cmdb_sqlx_dyn.toml` in the process working directory and adjust it. The SQLx pool connects lazily, and the template explicitly uses `sslmode=disable`.
 
-Default builds use watchman Bearer verification. Configure resources for `/api/model`, `/api/migration`, `/api/discovery`, and `/api/table`; paths with parameters fall back to their parent prefixes. `/api/table/query` is currently POST, so existing RBAC rules require read-write permission for it. `individual` builds accept `Authorization: uuid <subsys_uuid>`.
+Default builds use watchman Bearer verification. `access_table.subsys_id` directly references `subsystem_table.id`, and watchman evaluates the user's highest group permission for this subsystem ID together with the request method. GET requires read or read-write access; POST/PATCH/DELETE require read-write access. The service intermediate layer and `relate_service_id` have been removed by a migration that must be applied during upgrade. `individual` builds accept `Authorization: uuid <subsys_uuid>`.
 
-**Security boundary:** watchman checks routes, not the schema/table names in request bodies. A user with `/api/table` access can CRUD every discoverable table; table-, row-, and column-level permissions are not implemented. Grant the database account only the required privileges on target business schemas and never use a superuser. Discovery itself does not expand PostgreSQL privileges.
+**Security boundary:** watchman does not inspect paths or schema/table names in request bodies; authorization covers the whole subsystem. A user with read-write access to this subsystem can CRUD every discoverable table; table-, row-, and column-level permissions are not implemented. Grant the database account only the required privileges on target business schemas and never use a superuser. Discovery itself does not expand PostgreSQL privileges.
 
 ## Checks
 

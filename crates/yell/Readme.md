@@ -65,15 +65,14 @@ template sending is the only send path now.
 | Resource | Supported Methods | Purpose | Notes |
 | :------: | :---------------: | :------ | :---- |
 |   /get   |       `GET`       | List templates | Query-string filters supported; `is_enabled` takes `true`/`false` strings |
-|  /help   |    `GET` `POST`   | Mock-render example of a template | See [Template help](#template-help) below |
+|  /help   |       `GET`       | Mock-render example of a template | See [Template help](#template-help) below |
 |   /new   |      `POST`       | Create a template | Per-channel bodies: `smtp` / `bark` / `gotify` / `teams_hook` / `webhook` |
-| /update  |      `POST`       | Update a template | Requires `id` |
-| /delete  |      `POST`       | Delete a template | Requires `id` |
+| /update  |      `PATCH`      | Update a template | Requires `id` |
+| /delete  |     `DELETE`      | Delete a template | Requires `id` |
 
 #### Template help
 
-`GET /api/template/help?name=<template_name>` or
-`POST /api/template/help` with JSON body `{"name": "<template_name>"}`.
+`GET /api/template/help?name=<template_name>`.
 
 Returns the template mock-rendered per channel as JSON (wrapped in
 `MailManOk`, payload in `data`). Rendering rules
@@ -87,7 +86,7 @@ Returns the template mock-rendered per channel as JSON (wrapped in
 Error responses: `400` when `name` is missing or not a string; `404` when the
 template does not exist or is disabled.
 
-Example — `POST /api/template/help` with `{"name": "webhook_json"}` (a preset
+Example — `GET /api/template/help?name=webhook_json` (a preset
 template installed by the migrations, whose only configured channel is
 `webhook`):
 
@@ -116,7 +115,7 @@ template installed by the migrations, whose only configured channel is
 | Resource | Supported Methods | Purpose | Notes |
 | :------: | :---------------: | :------ | :---- |
 |   /get   |       `GET`       | List channel configurations | |
-| /update  |      `POST`       | Update a channel instance config | Requires `channel_type`, `name` (instance name) and `config_json` |
+| /update  |      `PATCH`      | Update a channel instance config | Requires `channel_type`, `name` (instance name) and `config_json` |
 
 ### /alias
 
@@ -124,8 +123,8 @@ template installed by the migrations, whose only configured channel is
 | :------: | :---------------: | :------ | :---- |
 |   /get   |       `GET`       | List all aliases | |
 |   /new   |      `POST`       | Create an alias | Requires `name` and `recipients`; each element's `recipient` must be a non-empty array (element type depends on the channel: string, or an object for `teams_hook`) |
-| /update  |      `POST`       | Update an alias | Requires `id` |
-| /delete  |      `POST`       | Delete an alias | Requires `id` |
+| /update  |      `PATCH`      | Update an alias | Requires `id` |
+| /delete  |     `DELETE`      | Delete an alias | Requires `id` |
 
 ## Supported Channels
 

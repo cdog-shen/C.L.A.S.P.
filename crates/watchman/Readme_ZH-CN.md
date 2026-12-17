@@ -49,7 +49,7 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 
 - 与 API 响应相关的逻辑应放置在 ***api*** 目录下的相应 API 模块中.
 
-    所有查询接口方法应为 `GET`, 更新接口应为 `POST`, 删除接口应为 `DELETE`.
+    所有查询接口方法应为 `GET`, 更新接口应为 `PATCH`, 删除接口应为 `DELETE`.
 
     该层级不进行逻辑处理, 只做基本数据处理, 确保 `Service` 层可以直接使用数据.
 
@@ -76,8 +76,9 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 | /me/{id} |   `GET`    | 获取用户的所有信息   | 包含用户的所有信息                                    |
 |  /login  |   `POST`   | 使用用户名和密码登录 |                                                       |
 | /logout  |   `POST`   | 注销                 |                                                       |
-| /verify  |   `POST`   | 子系统回源鉴权       | Bearer 携带用户 JWT; body 含子系统 name/uuid 与目标 path/method |
+| /verify  |   `POST`   | 子系统回源鉴权       | Bearer 携带用户 JWT; body 含子系统 name/uuid 与 method，直接按子系统 ID 授权 |
 
+权限记录直接关联 `access_table.subsys_id = subsystem_table.id`：1 表示只读（GET），2 表示读写。Watchman 管理 API 使用迁移中创建的内置 `watchman` 子系统；旧代理按目标子系统授权。service 中间层已移除。
 
 ### /user
 
@@ -96,15 +97,6 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 |   /   |  `PATCH`   | 更新一个组     |      |
 |   /   |  `DELETE`  | 删除一个组     |      |
 
-### /service
-
-| 资源  | 支持的方法 | 功能             | 备注                   |
-| :---: | :--------: | :--------------- | :--------------------- |
-|   /   |   `GET`    | 获取所有服务信息 |                        |
-|   /   |   `POST`   | 创建一个服务     |                        |
-|   /   |  `PATCH`   | 更新一个服务     |                        |
-|   /   |  `DELETE`  | 删除一个服务     | 它还会禁用任何相关访问 |
-
 ### /access
 
 | 资源  | 支持的方法 | 功能             | 备注 |
@@ -119,9 +111,9 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 | 资源  | 支持的方法 | 功能               | 备注                                     |
 | :---: | :--------: | :----------------- | :--------------------------------------- |
 |   /   |   `GET`    | 获取所有子系统信息 |                                          |
-|   /   |   `POST`   | 创建一个子系统     | 并且创建绑定服务                         |
+|   /   |   `POST`   | 创建一个子系统     | 子系统 ID 直接作为权限资源 ID            |
 |   /   |  `PATCH`   | 更新一个子系统     |                                          |
-|   /   |  `DELETE`  | 删除一个子系统     | 它还会禁用任何相关访问并删除任何相关服务 |
+|   /   |  `DELETE`  | 删除一个子系统     | 同时禁用该子系统的相关权限记录           |
 
 ### /subsystem_call
 
@@ -152,26 +144,19 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
     |  int  | varchar - str | tinyint  |     JSON     |        datetime         |
     |   0   |      dev      |    0     |  [1,2,3,4]   | 2024-10-25 00:00:00.000 |
 
-- 服务表
-
-    |  id   |   服务名称    |    服务点     | 是否启用 |        更新日期         |
-    | :---: | :-----------: | :-----------: | :------: | :---------------------: |
-    |  int  | varchar - str | varchar - str | tinyint  |        datetime         |
-    |   0   |     CMDB      | /an/api/route |    0     | 2024-10-25 00:00:00.000 |
-
 - 访问表
 
-    |  id   | 服务 ID | 访问 ID | 组访问  | 是否启用 |        更新日期         |
-    | :---: | :-----: | :-----: | :-----: | :------: | :---------------------: |
-    |  int  |   int   |   int   | tinyint | tinyint  |        datetime         |
-    |   0   |    0    |    0    | accINT  |    0     | 2024-10-25 00:00:00.000 |
+    |  id   | 子系统 ID | 访问 ID | 组访问  | 是否启用 |        更新日期         |
+    | :---: | :------: | :-----: | :-----: | :------: | :---------------------: |
+    |  int  |   int    |   int   | tinyint | tinyint  |        datetime         |
+    |   0   |    0     |    0    | accINT  |    0     | 2024-10-25 00:00:00.000 |
 
 - 子系统表
 
-    |  id   |  uuid   | 服务名称 |              URL              |   是否启用    |        更新日期         | 相关服务 |
-    | :---: | :-----: | :------: | :---------------------------: | :-----------: | :---------------------: | :------: |
-    |  int  | varchar | varchar  |            varchar            | varchar - str |         tinyint         | datetime | int |
-    |   0   | XXXXXXX | unnamed  | http://127.0.0.1:8000/api/hey |       0       | 2024-10-25 00:00:00.000 |    0     |
+    |  id   |  uuid   | 子系统名称 |              URL              |   是否启用    |        更新日期         |
+    | :---: | :-----: | :-------: | :---------------------------: | :-----------: | :---------------------: |
+    |  int  | varchar | varchar   |            varchar            | varchar - str |         datetime        |
+    |   0   | XXXXXXX | unnamed   | http://127.0.0.1:8000/api/hey |       0       | 2024-10-25 00:00:00.000 |
 
 ## 部署 和 依赖
 
@@ -227,7 +212,7 @@ permit_bypass = [
     "/api/auth/me",
     "/api/auth/login",
     "/api/auth/signup",
-    # 回源鉴权端点自身跳过权限判定（JWT 仍须验）：真正判定的是 body 里的目标 path
+    # 回源鉴权端点自身跳过权限判定（JWT 仍须验）：按子系统 ID 与 body 里的 method 判定
     "/api/auth/verify",
     "/api/subsystem_control/all_subsystem",
     "/api/subsystem_control/update_subsystem",

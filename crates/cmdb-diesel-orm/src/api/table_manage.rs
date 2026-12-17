@@ -10,9 +10,9 @@ use share_lib::err_mapping::MailManErrResponser;
 
 use crate::{api::filter, model, service};
 
-// POST api/table/query
+// GET api/table/query
 pub async fn query_table(
-    data: web::Json<Map<String, Value>>,
+    data: web::Query<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     let data = data.into_inner();
@@ -25,17 +25,20 @@ pub async fn query_table(
                 msg: Some("Query operation must have `table` field as a string".to_string()),
                 level: 1,
             }))?;
-    let query = serde_json::from_value(
-        data.get("query")
+    let query = match data.get("query") {
+        Some(value) => value
+            .as_str()
             .ok_or(MailManErrResponser::mapping_from_mme(MailManErr {
                 code: 400,
                 key: "Bad request",
-                msg: Some("Query operation must have `query` field".to_string()),
+                msg: Some(
+                    "Query operation must have `query` field as a JSON object string".to_string(),
+                ),
                 level: 1,
-            }))?
-            .clone(),
-    )
-    .map_err(|e| {
+            }))?,
+        None => "{}",
+    };
+    let query = serde_json::from_str(query).map_err(|e| {
         MailManErrResponser::mapping_from_mme(MailManErr {
             code: 400,
             key: "Bad request",
@@ -89,11 +92,6 @@ pub async fn query_table(
         },
         #[cfg(feature = "full-schema")]
         "group_table" => match service::watchman::group_service::get_all(query, &pool).await {
-            Ok(data) => Ok(HttpResponse::Ok().json(data)),
-            Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
-        },
-        #[cfg(feature = "full-schema")]
-        "service_table" => match service::watchman::service_service::get_all(query, &pool).await {
             Ok(data) => Ok(HttpResponse::Ok().json(data)),
             Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
         },
@@ -335,21 +333,6 @@ pub async fn new_table(
             }
         }
         #[cfg(feature = "full-schema")]
-        "service_table" => {
-            let new = model::watchman::service::ServiceInfo::from_map(new).map_err(|e| {
-                MailManErrResponser::mapping_from_mme(MailManErr::new(
-                    400,
-                    "Bad Request",
-                    Some(e),
-                    1,
-                ))
-            })?;
-            match service::watchman::service_service::new_table(new, &pool).await {
-                Ok(data) => Ok(HttpResponse::Ok().json(data)),
-                Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
-            }
-        }
-        #[cfg(feature = "full-schema")]
         "subsystem_table" => {
             let new = model::watchman::subsystem::SubsystemInfo::from_map(new).map_err(|e| {
                 MailManErrResponser::mapping_from_mme(MailManErr::new(
@@ -502,7 +485,7 @@ pub async fn new_table(
     }
 }
 
-// POST api/table/update
+// PATCH api/table/update
 pub async fn update_table(
     data: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
@@ -669,21 +652,6 @@ pub async fn update_table(
                 ))
             })?;
             match service::watchman::group_service::update_table(update, &pool).await {
-                Ok(data) => Ok(HttpResponse::Ok().json(data)),
-                Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
-            }
-        }
-        #[cfg(feature = "full-schema")]
-        "service_table" => {
-            let update = model::watchman::service::ServiceInfo::from_map(update).map_err(|e| {
-                MailManErrResponser::mapping_from_mme(MailManErr::new(
-                    400,
-                    "Bad Request",
-                    Some(e),
-                    1,
-                ))
-            })?;
-            match service::watchman::service_service::update_table(update, &pool).await {
                 Ok(data) => Ok(HttpResponse::Ok().json(data)),
                 Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
             }
@@ -944,13 +912,6 @@ pub async fn delete_table(
         #[cfg(feature = "full-schema")]
         "group_table" => {
             match service::watchman::group_service::delete_table(id as i32, &pool).await {
-                Ok(data) => Ok(HttpResponse::Ok().json(data)),
-                Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
-            }
-        }
-        #[cfg(feature = "full-schema")]
-        "service_table" => {
-            match service::watchman::service_service::delete_table(id as i32, &pool).await {
                 Ok(data) => Ok(HttpResponse::Ok().json(data)),
                 Err(err) => Err(MailManErrResponser::mapping_from_mme(err)),
             }

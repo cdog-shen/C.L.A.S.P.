@@ -1,7 +1,8 @@
 # 子系统直连 + 回源鉴权改造方案
 
-> 状态：已实施（2026-08-28；迁移步骤 1-3 完成，步骤 4-5 待办）
-> 决策记录：不做权限缓存（避免滞后与复杂度），每次请求由子系统向 watchman 回源鉴权
+> 状态：已实施（2026-08-28；2026-12-17 完成子系统级权限、RESTful 方法与 service 中间层移除，旧转发链路待下线）
+> 决策记录：不做权限缓存，每次请求由子系统向 watchman 回源鉴权；
+> `access_table.subsys_id` 直接关联 `subsystem_table.id`，path 不参与子系统授权
 
 ## 1. 背景与目标
 
@@ -32,56 +33,59 @@
                 (JwtAuth + PermissionCheck)      (只验 uuid)
 
 目标：
-  用户 --JWT--> 子系统 --回源 verify(JWT, path, method)--> watchman [/api/auth/verify]
+  用户 --JWT--> 子系统 --回源 verify(JWT, 子系统身份, method)--> watchman [/api/auth/verify]
                 (share-lib 鉴权中间件)                     (复用现有鉴权逻辑)
 ```
 
-## 3. watchman 侧：`POST /api/auth/verify`（v2，2026-09-01 修订）
+## 3. watchman 侧：`POST /api/auth/verify`（v4，2026-12-17 直接关联子系统 ID）
 
-> 修订说明：初版为"uuid 作 header + token 放 body"；现改为子系统**原样转发用户 JWT**
-> 作为 Authorization header，watchman 侧直接由 JwtAuth 中间件验签，handler 内再做
-> 子系统 name+uuid 匹配与权限判定。
+> 子系统**原样转发用户 JWT** 作为 Authorization header，watchman 由 JwtAuth 验签；
+> handler 校验子系统 name+uuid，并直接用子系统 ID 与请求 method 做权限判定。
 
 ### 接口定义
 
 - 请求方身份：子系统将**用户的 JWT** 原样放入 `Authorization: Bearer <jwt>` header
   转发；端点挂在 `/api` scope 内，由 `JwtAuth` 中间件完成用户身份验证
-  （uid 注入 extensions）；`/api/auth/verify` 加入 `permit_bypass`
-  （权限判定针对 body 中的目标 path，而非本端点自身）
+  （uid 注入 extensions）；`/api/auth/verify` 加入 `permit_bypass`，端点自身不做 path 授权
 - 请求体：
 
 ```json
 {
   "subsys_name": "cmdb",
   "subsys_uuid": "<子系统 uuid>",
-  "path": "/api/table/new",
   "method": "POST"
 }
 ```
 
-- handler 逻辑：清洗四字段 → 从 extensions 取 uid（JwtAuth 已验）→
+  旧版 `path` 字段可以继续携带以保持滚动升级兼容，但不参与权限判定。
+- handler 逻辑：清洗三个必填字段 → 从 extensions 取 uid（JwtAuth 已验）→
   `authenticate_subsys` 校验 subsys_name 对应已启用子系统且 uuid 匹配（不符 401）→
-  `authorize(uid, path, method)` 权限判定（无权限 403）
+  直接取 `subsys.id`，按用户所属启用组对该子系统的最高权限与 method 判定（无权限 403）
 - 响应（MailMan 体系）：
   - 通过：`200 {code:200, key:"...", data:{"uid": 1, "username": "...", "permission": 2}}`
   - JWT 无效/过期/不在 token 表：`401`（JwtAuth）；uuid 与 name 不匹配：`401`
-  - 用户对该资源无权限：`403`
+  - 用户对该子系统无权限：`403`
 
 ### 实现要点
 
-- `auth_service` 拆为 `authenticate`（验 token，供 JwtAuth）、`authorize`（uid+path+method
-  权限判定，供 PermissionCheck 与 verify）、`authenticate_subsys`（name+uuid 匹配）、
-  `verify`（组合入口）四个函数，中间件与 verify 接口共用同一实现
-- **权限粒度（MVP 简化）**：现有权限模型按"路由→service 记录"匹配。子系统路由
-  数量多且不由 watchman 管理，MVP 采用**子系统级粒度**：每个子系统在 service 表
-  对应一条记录，`service_point` 存子系统路由前缀（如 cmdb 的 `/api/table`），
-  `get_sids_by_route` 前缀匹配即命中。权限语义不变：2=读写、1=只读（GET 放行）
+- `authenticate` 负责 token 认证；`authenticate_subsys` 负责 name+uuid 匹配；`verify`
+  直接使用 `subsys.id` 做子系统级授权。Watchman 自身 API 使用迁移创建的内置
+  `watchman` 子系统；旧代理仅从 `/api/subsystem_call/{name}` 提取目标子系统名称，
+  不再做 path → service 匹配。三条链路共用用户组与 method 判定逻辑。
+- **权限粒度**：一条 `access_table` 记录通过 `subsys_id` 表示某用户组对某子系统的权限。
+  用户属于多个组时取最高权限；2=读写，1=只读（仅 GET），0=无权限。
+  POST/PUT/PATCH/DELETE 均要求读写权限。OPTIONS 仅用于 CORS 预检。
+- `service_table`、`service_point` 与 `relate_service_id` 已移除，不再创建中间 service。
+- migration 优先保留原子系统绑定，再按名称与旧代理路径匹配；Watchman 管理 API 权限
+  归入内置 `watchman` 子系统；无法匹配的旧权限保留为停用的 `legacy_service_*` 占位子系统，
+  由运维后续调整。down migration 可恢复旧表结构，但旧 service ID 与 path 粒度不保证原样恢复。
+- 子系统读接口使用 GET，更新使用 PATCH，删除使用 DELETE；创建与有副作用的动作使用 POST。
 
 ### 配套：子系统注册辅助端点
 
 每个子系统提供 `GET /api/manage/register_help`（需鉴权，响应含 subsys_uuid），
 返回按 watchman `POST /api/subsystem`（new_subsys）所需字段预填的注册 JSON
-（subsys_name/url/token/relate_service_id/is_enable），供运维部署时直接取用。
+（subsys_name/url/token/is_enable），供运维部署时直接取用。
 
 ## 4. 子系统侧：share-lib 统一鉴权中间件
 
@@ -93,8 +97,8 @@
 1. OPTIONS 与 `authenticate_bypass` 白名单放行（沿用现有语义）
 2. 取 `Authorization` header：
    - `Bearer <jwt>`（新链路，用户直连）→ 将用户 JWT **原样**作为 Authorization
-     转发给 watchman verify，body 携带 `{subsys_name, subsys_uuid, path, method}`
-     自证子系统身份；通过则把 `uid` 写入 request extensions 放行
+     转发给 watchman verify，body 携带 `{subsys_name, subsys_uuid, method}` 自证子系统身份；
+     watchman 返回最终允许/拒绝结果，通过后子系统把 `uid` 写入 request extensions 放行
    - `uuid <subsys_uuid>`（旧链路，watchman 转发）→ 按各 crate 现有逻辑
      校验本机 subsys_uuid 放行（过渡期保留，下线时删除该分支）
 3. 失败按 MailMan 体系返回 401/403；回源网络失败/超时 → 503
@@ -126,7 +130,8 @@ http_client 全局超时连接 3s/整体 5s，超时按 503 处理。
 3. ✅ **子系统逐个接入**（已完成）：cmdb / cloud-api / jc-commander / yell / file-agent
    均已换用 share-lib 中间件并接入 `individual` feature，file-agent 借机启用鉴权；
    新旧链路并存
-4. ⬜ **调用方切换直连**（待办）：前端/脚本改为直连子系统 URL
+4. ✅ **调用方切换直连**（已完成）：前端与 Worker CMDB 客户端直连子系统 URL；
+   读取、更新、删除分别使用 GET、PATCH、DELETE
 5. ⬜ **下线旧链路**（待办）：删除 watchman `subsystem_call` 转发与子系统 uuid 分支
    （本方案不含，待迁移完成后另行立项）
 
@@ -135,9 +140,9 @@ http_client 全局超时连接 3s/整体 5s，超时按 503 处理。
 - **watchman 仍是可用性要害**：回源鉴权意味着 watchman 宕机时所有直连请求
   鉴权失败。相比转发模式的收益是：少一跳转发开销、大流量不过代理、职责清晰；
   但单点依赖未消除（已决策接受，后续如需可再加短 TTL 缓存）
-- **verify QPS**：等于全系统业务 QPS。watchman 侧 verify 是两次 DB 查询
-  （token 表 + 权限链），需关注 PG 连接池容量
-- **权限粒度粗化**：MVP 为子系统级，路由级权限需子系统上报路由表，后续迭代
+- **verify QPS**：等于全系统业务 QPS。watchman 侧 verify 需要查询 token、子系统、
+  用户组与权限链，需关注 PG 连接池容量
+- **权限粒度**：当前为子系统级；path 不参与直连授权，不提供表级、路由级、行级权限
 - **回源通道安全**：verify 接口依赖 subsys_uuid 保密；uuid 泄露 = 可伪造中枢。
   后续可考虑子系统与 watchman 间 mTLS 或密钥轮换，本期不做
 - **token 撤销实时性**：回源模式天然支持（token 表删除即生效），优于缓存方案
@@ -188,11 +193,11 @@ cargo build -p cmdb-sqlx-dyn --features individual     # SQLx 独立模式：无
 - **verify 路由的当前挂法（后续修订）**：`/api/auth/verify` 现在注册在 `/api` scope
   内的 `/auth` 子 scope 中（见 `crates/watchman/src/config/app.rs`）。scope 级 `JwtAuth`
   验证用户 Bearer JWT 并注入 uid；`PermissionCheck` 通过 `permit_bypass` 跳过端点自身的
-  权限判定，再由 handler 校验子系统 name/uuid，并对 body 中的目标 path/method 鉴权。
+  权限判定，再由 handler 校验子系统 name/uuid，并按子系统 ID 与 body 中的 method 鉴权。
   早期“独立挂在 `/api` scope 之前、自带 uuid 调用方认证”的实施记录已被此方案取代。
-- **auth_service 拆分粒度**：实际抽取为 `authenticate`（token 认证）/`authorize`
-  （权限判定）/`verify`（编排入口）三段，中间件与 verify 接口共用同一实现，比设计稿的
-  单函数更细。
+- **auth_service 拆分粒度**：`authenticate` 负责 token 认证；`authorize` 用于 Watchman
+  自身与旧代理的子系统授权；`verify` 直接使用子系统 ID。用户组权限查询和 method
+  判定由共用 helper 完成，子系统中间件不再重复推导读写权限。
 - **http_client 增强**：为回源调用新增全局超时（连接 3s / 整体 5s，防对端挂起拖垮
   线程）与 `post_json_with_status`（返回 `(状态码, 响应体)`）；ureq 的"非 2xx 转 Error"
   已关闭（`http_status_as_error(false)`），状态码改由中间件分流：回源 401/403 原样映射，

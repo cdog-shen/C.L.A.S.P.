@@ -2,19 +2,13 @@ openapi: 3.0.3
 info: { title: C.L.A.S.P. Job Center, version: 0.2.0 }
 paths:
   /cron/get:
-    post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id: { type: string }
-                script: { type: string }
-                is_enable: { type: boolean }
-                interpreter: { type: string }
-                dispatch_mode: { type: string, enum: [single, multiple] }
+    get:
+      parameters:
+        - { name: id, in: query, schema: { type: string } }
+        - { name: script, in: query, schema: { type: string } }
+        - { name: is_enable, in: query, schema: { type: boolean } }
+        - { name: interpreter, in: query, schema: { type: string } }
+        - { name: dispatch_mode, in: query, schema: { type: string, enum: [single, multiple] } }
       responses:
         '200':
           description: 定时任务列表
@@ -32,7 +26,7 @@ paths:
       responses:
         '200': { description: 定时任务已创建 }
   /cron/update:
-    post:
+    patch:
       requestBody:
         required: true
         content:
@@ -46,7 +40,7 @@ paths:
       responses:
         '200': { description: 定时任务已更新 }
   /cron/delete:
-    post:
+    delete:
       requestBody:
         required: true
         content:
@@ -63,16 +57,11 @@ paths:
       responses:
         '200': { description: 时间轮已请求刷新 }
   /node/list:
-    post:
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                node_id: { type: string }
-                platform: { type: string, enum: [unix, nt] }
-                state: { type: string }
+    get:
+      parameters:
+        - { name: node_id, in: query, schema: { type: string } }
+        - { name: platform, in: query, schema: { type: string, enum: [unix, nt] } }
+        - { name: state, in: query, schema: { type: string } }
       responses:
         '200':
           description: Worker 节点列表
@@ -80,17 +69,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WorkerNodeListResponse' }
   /node/inspect:
-    post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [node_id]
-              properties:
-                node_id: { type: string }
-                lines: { type: integer, minimum: 1, maximum: 1000 }
+    get:
+      parameters:
+        - { name: node_id, in: query, required: true, schema: { type: string } }
+        - { name: lines, in: query, schema: { type: integer, minimum: 1, maximum: 1000 } }
       responses:
         '200':
           description: Worker 实时检查数据
@@ -130,19 +112,14 @@ paths:
         '504':
           description: 等待超时，任务可能仍在执行
   /log/get:
-    post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id: { type: string }
-                parent_id: { type: string }
-                cron_id: { type: string }
-                worker: { type: string }
-                platform: { type: string, enum: [unix, nt] }
+    get:
+      parameters:
+        - { name: id, in: query, schema: { type: string } }
+        - { name: exec_type, in: query, schema: { type: string } }
+        - { name: parent_id, in: query, schema: { type: string } }
+        - { name: cron_id, in: query, schema: { type: string } }
+        - { name: worker, in: query, schema: { type: string } }
+        - { name: platform, in: query, schema: { type: string, enum: [unix, nt] } }
       responses:
         '200':
           description: 任务日志

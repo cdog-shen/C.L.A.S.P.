@@ -287,7 +287,7 @@ impl AllConfigs {
                     "/api/auth/login".to_string(),
                     "/api/auth/signup".to_string(),
                     // 回源鉴权端点自身跳过权限判定（JWT 仍须验）：
-                    // 真正判定的是 body 里的目标 path/method
+                    // 按子系统 ID 与 body 里的 method 判定
                     "/api/auth/verify".to_string(),
                     "/api/subsystem_control/all_subsystem".to_string(),
                     "/api/subsystem_control/update_subsystem".to_string(),

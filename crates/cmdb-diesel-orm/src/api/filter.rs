@@ -101,18 +101,11 @@ const TABLE_FILTER_WHITELISTS: &[(&str, &[(&str, FilterValueType)])] = &[
     (
         "access_table",
         &[
-            ("service_id", FilterValueType::Int),
+            ("subsys_id", FilterValueType::Int),
             ("group_id", FilterValueType::Int),
         ],
     ),
     ("group_table", &[("group_name", FilterValueType::Str)]),
-    (
-        "service_table",
-        &[
-            ("service_name", FilterValueType::Str),
-            ("service_point", FilterValueType::Str),
-        ],
-    ),
     (
         "subsystem_table",
         &[

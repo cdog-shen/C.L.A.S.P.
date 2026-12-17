@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use share_lib::data_structure::{MailManErr, MailManOk};
 use share_lib::infrastructure::http_client;
 
-use crate::model::{access::*, service::*, subsys::*};
+use crate::model::{access::*, subsys::*};
 
 /// all_subsys api logic
 pub async fn all_subsys<'a>(
@@ -34,7 +34,18 @@ pub async fn new_subsys<'a>(
     subsys: SubsysInfo,
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, String>, MailManErr<'a, String>> {
-    match SubsysModel::new_meta(&subsys, &mut pool.get().unwrap()) {
+    let mut conn = match pool.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            return Err(MailManErr::new(
+                500,
+                "Service: Create subsystem",
+                Some(format!("db pool error: {error}")),
+                1,
+            ));
+        }
+    };
+    match SubsysModel::new_meta(&subsys, &mut conn) {
         Ok(msg) => Ok(MailManOk::new(
             200,
             "Service: Create subsystem",
@@ -90,30 +101,17 @@ pub async fn delete_subsys<'a>(
     id: i32,
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, String>, MailManErr<'a, String>> {
-    let bind_service_id = match SubsysModel::get_meta_by_id(id, &mut pool.get().unwrap()) {
-        Ok(sub_meta) => sub_meta.relate_service_id,
-        Err(msg) => match msg.0 {
-            1 => {
-                return Err(MailManErr::new(
-                    400,
-                    "Service: Delete subsystem - bind service",
-                    Some(msg.1),
-                    1,
-                ));
-            }
-            _ => {
-                return Err(MailManErr::new(
-                    500,
-                    "Service: Delete subsystem - bind service",
-                    Some(msg.1),
-                    1,
-                ));
-            }
-        },
-    };
+    if let Err(msg) = SubsysModel::get_meta_by_id(id, &mut pool.get().unwrap()) {
+        return Err(MailManErr::new(
+            if msg.0 == 1 { 400 } else { 500 },
+            "Service: Delete subsystem - get subsystem",
+            Some(msg.1),
+            1,
+        ));
+    }
 
     let access_target: Vec<i32> =
-        match AccessModel::get_access_by_sids(&vec![bind_service_id], &mut pool.get().unwrap()) {
+        match AccessModel::get_access_by_subsys_ids(&vec![id], &mut pool.get().unwrap()) {
             Ok(access_info_list) => access_info_list
                 .into_iter()
                 .map(|access_info| access_info.id)
@@ -122,7 +120,7 @@ pub async fn delete_subsys<'a>(
                 1 => {
                     return Err(MailManErr::new(
                         400,
-                        "Service: Delete subsystem - bind service",
+                        "Service: Delete subsystem - related access",
                         Some(msg.1),
                         1,
                     ));
@@ -130,7 +128,7 @@ pub async fn delete_subsys<'a>(
                 _ => {
                     return Err(MailManErr::new(
                         500,
-                        "Service: Delete subsystem - bind service",
+                        "Service: Delete subsystem - related access",
                         Some(msg.1),
                         1,
                     ));
@@ -141,7 +139,7 @@ pub async fn delete_subsys<'a>(
     for access_id in &access_target {
         let update_info_disable = AccessInfo {
             id: Some(*access_id),
-            service_id: None,
+            subsys_id: None,
             group_id: None,
             group_access: None,
             is_enable: Some(false),
@@ -155,7 +153,7 @@ pub async fn delete_subsys<'a>(
                 1 => {
                     return Err(MailManErr::new(
                         400,
-                        "Service: Delete subsystem - bind service",
+                        "Service: Delete subsystem - related access",
                         Some(msg.1),
                         1,
                     ));
@@ -163,7 +161,7 @@ pub async fn delete_subsys<'a>(
                 _ => {
                     return Err(MailManErr::new(
                         500,
-                        "Service: Delete subsystem - bind service",
+                        "Service: Delete subsystem - related access",
                         Some(msg.1),
                         1,
                     ));
@@ -171,34 +169,6 @@ pub async fn delete_subsys<'a>(
             },
         }
     }
-
-    match ServiceModel::delete_service_by_id(bind_service_id, &mut pool.get().unwrap()) {
-        Ok(msg) => MailManOk::new(
-            200,
-            "Service: Delete subsystem - bind service",
-            Some(format!(
-                "Service table: {msg}. And disabled those access line {access_target:?}"
-            )),
-        ),
-        Err(msg) => match msg.0 {
-            1 => {
-                return Err(MailManErr::new(
-                    400,
-                    "Service: Delete subsystem - bind service",
-                    Some(msg.1),
-                    1,
-                ));
-            }
-            _ => {
-                return Err(MailManErr::new(
-                    500,
-                    "Service: Delete subsystem - bind service",
-                    Some(msg.1),
-                    1,
-                ));
-            }
-        },
-    };
 
     match SubsysModel::delete_meta_by_id(id, &mut pool.get().unwrap()) {
         Ok(msg) => Ok(MailManOk::new(

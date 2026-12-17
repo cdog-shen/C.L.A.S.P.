@@ -53,7 +53,7 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 
 - API-response–related logic goes into the corresponding API module under the ***api*** directory.
 
-    All query endpoints must use `GET`, update endpoints `POST`, and delete endpoints `DELETE`.  
+    All query endpoints must use `GET`, update endpoints `PATCH`, and delete endpoints `DELETE`.
     This layer performs **no** business logic—only basic data processing—so the **Service** layer receives clean data.
 
 ## APIs
@@ -79,7 +79,9 @@ All endpoints are prefixed with `/api`.
 | /me/{id} |       `GET`       | Retrieve a single user       | Returns full user profile                                     |
 |  /login  |      `POST`       | Login with username/password |                                                               |
 | /logout  |      `POST`       | Logout                       |                                                               |
-| /verify  |      `POST`       | Origin auth for subsystems   | Bearer user JWT; body carries subsys name/uuid + target path/method |
+| /verify  |      `POST`       | Origin auth for subsystems   | Bearer user JWT; body carries subsys name/uuid + method; authorization uses the subsystem ID directly |
+
+Permissions directly use `access_table.subsys_id = subsystem_table.id`: 1 grants read-only GET access and 2 grants read-write access. Watchman management APIs use the built-in `watchman` subsystem created by the migration; the legacy proxy authorizes against its target subsystem. The service intermediate layer has been removed.
 
 ### /user
 
@@ -98,15 +100,6 @@ All endpoints are prefixed with `/api`.
 |    /     |      `PATCH`      | Update a group  |       |
 |    /     |     `DELETE`      | Delete a group  |       |
 
-### /service
-
-| Resource | Supported Methods | Purpose           | Notes                                     |
-| :------: | :---------------: | :---------------- | :---------------------------------------- |
-|    /     |       `GET`       | List all services |                                           |
-|    /     |      `POST`       | Create a service  |                                           |
-|    /     |      `PATCH`      | Update a service  |                                           |
-|    /     |     `DELETE`      | Delete a service  | Also disables any associated access rules |
-
 ### /access
 
 | Resource | Supported Methods | Purpose          | Notes |
@@ -121,9 +114,9 @@ All endpoints are prefixed with `/api`.
 | Resource | Supported Methods | Purpose             | Notes                                                             |
 | :------: | :---------------: | :------------------ | :---------------------------------------------------------------- |
 |    /     |       `GET`       | List all subsystems |                                                                   |
-|    /     |      `POST`       | Create a subsystem  | Also creates the bound service                                    |
+|    /     |      `POST`       | Create a subsystem  | The subsystem ID is the permission resource ID                    |
 |    /     |      `PATCH`      | Update a subsystem  |                                                                   |
-|    /     |     `DELETE`      | Delete a subsystem  | Also disables related access rules and deletes any bound services |
+|    /     |     `DELETE`      | Delete a subsystem  | Also disables related access rules                                |
 
 ### /subsystem_call
 
@@ -154,26 +147,19 @@ All endpoints are prefixed with `/api`.
     |  int  | varchar | tinyint |   JSON    |        datetime         |
     |   0   | dev     |    0    | [1,2,3,4] | 2024-10-25 00:00:00.000 |
 
-- **services**
-
-    |  id   | name    | endpoint      | enabled |       updated_at        |
-    | :---: | :------ | :------------ | :-----: | :---------------------: |
-    |  int  | varchar | varchar       | tinyint |        datetime         |
-    |   0   | CMDB    | /an/api/route |    0    | 2024-10-25 00:00:00.000 |
-
 - **access_rules**
 
-    |  id   | service_id | access_id | group_access | enabled |       updated_at        |
-    | :---: | :--------: | :-------: | :----------: | :-----: | :---------------------: |
-    |  int  |    int     |    int    |   tinyint    | tinyint |        datetime         |
-    |   0   |     0      |     0     |    accINT    |    0    | 2024-10-25 00:00:00.000 |
+    |  id   | subsys_id | access_id | group_access | enabled |       updated_at        |
+    | :---: | :-------: | :-------: | :----------: | :-----: | :---------------------: |
+    |  int  |    int    |    int    |   tinyint    | tinyint |        datetime         |
+    |   0   |     0     |     0     |    accINT    |    0    | 2024-10-25 00:00:00.000 |
 
 - **subsystems**
 
-    |  id   | uuid    | name    | url                           | enabled |       updated_at        | related_service |
-    | :---: | :------ | :------ | :---------------------------- | :-----: | :---------------------: | :-------------: |
-    |  int  | varchar | varchar | http://127.0.0.1:8000/api/hey | tinyint |        datetime         |       int       |
-    |   0   | XXXXXXX | unnamed | http://127.0.0.1:8000/api/hey |    0    | 2024-10-25 00:00:00.000 |        0        |
+    |  id   | uuid    | name    | url                           | enabled |       updated_at        |
+    | :---: | :------ | :------ | :---------------------------- | :-----: | :---------------------: |
+    |  int  | varchar | varchar | http://127.0.0.1:8000/api/hey | tinyint |        datetime         |
+    |   0   | XXXXXXX | unnamed | http://127.0.0.1:8000/api/hey |    0    | 2024-10-25 00:00:00.000 |
 
 ## Deployment & Dependencies
 
@@ -233,7 +219,7 @@ permit_bypass = [
     "/api/auth/login",
     "/api/auth/signup",
     # /api/auth/verify skips the permission check itself (JWT still required):
-    # the real permission decision targets the path in the request body
+    # authorization uses the subsystem ID and the method in the request body
     "/api/auth/verify",
     "/api/subsystem_control/all_subsystem",
     "/api/subsystem_control/update_subsystem",

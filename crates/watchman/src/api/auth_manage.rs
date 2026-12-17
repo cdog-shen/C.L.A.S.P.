@@ -14,7 +14,7 @@ use crate::service::auth_service::AuthIdentity;
 // 子系统回源鉴权接口：路由已挂入 /api scope，调用方把用户 JWT 直接作为
 // `Authorization: Bearer <用户JWT>` 携带，用户认证由 JwtAuth 中间件完成
 // （身份注入 extensions）；本 handler 负责 body 清洗、子系统 name/uuid
-// 匹配校验，并对 body 内目标 path/method 做权限判定
+// 匹配校验，并直接按子系统 ID 与 body 内 method 做权限判定
 pub async fn verify(
     req: HttpRequest,
     map: web::Json<Map<String, Value>>,
@@ -36,8 +36,8 @@ pub async fn verify(
         }
     };
 
-    // 2. 请求体清洗：subsys_name / subsys_uuid / path / method 均为必填字符串，
-    //    method 须为合法 HTTP 方法
+    // 2. 请求体清洗：subsys_name / subsys_uuid / method 均为必填字符串，
+    //    method 须为合法 HTTP 方法；旧调用方携带的 path 字段会被忽略
     let subsys_name = match map.get("subsys_name").and_then(|v| v.as_str()) {
         Some(n) => n,
         None => {
@@ -60,17 +60,6 @@ pub async fn verify(
             )));
         }
     };
-    let path = match map.get("path").and_then(|v| v.as_str()) {
-        Some(p) => p,
-        None => {
-            return Err(MailManErrResponser::mapping_from_mme(MailManErr::new(
-                400,
-                "Bad Request",
-                Some("Missing or invalid `path` field.".to_string()),
-                1,
-            )));
-        }
-    };
     let method = match map
         .get("method")
         .and_then(|v| v.as_str())
@@ -88,12 +77,13 @@ pub async fn verify(
     };
 
     // 3. 调用方子系统校验：subsys_name 须对应已注册且启用的子系统，且 uuid 匹配
-    if let Err(err_mm) = auth_service::authenticate_subsys(subsys_name, subsys_uuid, &pool).await {
-        return Err(MailManErrResponser::mapping_from_mme(err_mm));
-    }
+    let subsys = match auth_service::authenticate_subsys(subsys_name, subsys_uuid, &pool).await {
+        Ok(subsys) => subsys,
+        Err(err_mm) => return Err(MailManErrResponser::mapping_from_mme(err_mm)),
+    };
 
-    // 4. 对 body 内目标资源做权限判定并组装结果
-    match auth_service::verify(uid, username, path, &method, &pool).await {
+    // 4. 按子系统 ID 与用户组权限，对本次 method 做判定
+    match auth_service::verify(uid, username, subsys.id, &method, &pool).await {
         Ok(verify_res) => Ok(HttpResponse::Ok().json(verify_res)),
         Err(err_mm) => Err(MailManErrResponser::mapping_from_mme(err_mm)),
     }

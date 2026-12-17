@@ -42,11 +42,10 @@ pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
         200,
         "Register help generated",
         Some(serde_json::json!({
-            "subsys_name": register_name,
-            "url": url,
-            "token": subsys_uuid,
-            "is_enable": true,
-            "relate_service_id": 0,
+        "subsys_name": register_name,
+        "url": url,
+        "token": subsys_uuid,
+        "is_enable": true,
         })),
     )))
 }

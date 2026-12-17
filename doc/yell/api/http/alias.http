@@ -19,7 +19,7 @@ Authorization: 550e8400-e29b-41d4-a716-446655440000
 }
 
 ### 更新 alias
-POST http://localhost:9005/api/alias/update
+PATCH http://localhost:9005/api/alias/update
 Content-Type: application/json
 Authorization: 550e8400-e29b-41d4-a716-446655440000
 
@@ -32,7 +32,7 @@ Authorization: 550e8400-e29b-41d4-a716-446655440000
 }
 
 ### 删除 alias
-POST http://localhost:9005/api/alias/delete
+DELETE http://localhost:9005/api/alias/delete
 Content-Type: application/json
 Authorization: 550e8400-e29b-41d4-a716-446655440000
 

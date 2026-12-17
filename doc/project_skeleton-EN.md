@@ -107,7 +107,7 @@ The cleaning layer means the api handlers and their same-layer helper modules. T
 
 Auth middleware falls into two categories by crate role:
 
-- **watchman (the authentication source)**: its local `middleware/auth_middleware.rs` provides the two actix Transforms `JwtAuth` and `PermissionCheck`, applied on demand in `config/app.rs`; their logic shares one implementation with `service/auth_service.rs` (the `/api/auth/verify` origin-auth endpoint), and the two must stay semantically identical.
+- **watchman (the authentication source)**: its local `middleware/auth_middleware.rs` provides the two actix Transforms `JwtAuth` and `PermissionCheck`, applied on demand in `config/app.rs`. Token authentication, group-permission lookup, and method evaluation are shared with `service/auth_service.rs`. Permissions directly use `access_table.subsys_id = subsystem_table.id`. Watchman's own APIs use the built-in watchman subsystem and the legacy proxy authorizes against its target subsystem; the service intermediate layer has been removed.
 - **Subsystem crates**: all use the share-lib `UserAuth` middleware (`crates/share-lib/src/middleware/user_auth.rs`); the local `auth_middleware.rs` files have been deleted. See the "Cross-Cutting Components" section below.
 
 ## The Non-DB Atomic Operations Layer

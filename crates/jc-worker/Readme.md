@@ -29,7 +29,7 @@ Build and startup scripts copy the current `script/` tree to `dist/script/`, pre
 
 ## Direct CMDB client
 
-`script/util/cmdb.py` calls `POST {CMDB_API_ROOT}/table/{query,new,update,delete}` directly; it no longer uses Watchman's legacy subsystem forwarding endpoint. The default API root is `http://127.0.0.1:9006/api`. Set `CMDB_API_ROOT` to the full API root when using a reverse proxy or another CMDB instance.
+`script/util/cmdb.py` calls `{CMDB_API_ROOT}/table/{query,new,update,delete}` directly with GET, POST, PATCH, and DELETE respectively; it no longer uses Watchman's legacy subsystem forwarding endpoint. Query filters are JSON-encoded into the `query` query parameter. The default API root is `http://127.0.0.1:9006/api`. Set `CMDB_API_ROOT` to the full API root when using a reverse proxy or another CMDB instance.
 
 Authentication uses `WATCHMAN_JWT`, or `OP_USERNAME` plus `OP_PASSWD` injected by the service manager. There are no built-in account defaults or fixed user IDs. A 401 response triggers one login and retry only when credentials are available; the destination API remains responsible for validating every token. `WATCHMAN_API_ROOT` retains its path-prefix meaning, so set it to an empty string for direct local Watchman access. TLS verification is enabled by default; `CMDB_CA_BUNDLE` can select a private CA.
 

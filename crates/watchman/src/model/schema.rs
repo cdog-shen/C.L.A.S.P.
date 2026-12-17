@@ -3,7 +3,7 @@
 diesel::table! {
     access_table (id) {
         id -> Int4,
-        service_id -> Int4,
+        subsys_id -> Int4,
         group_id -> Int4,
         group_access -> Int2,
         is_enable -> Bool,
@@ -25,20 +25,6 @@ diesel::table! {
 }
 
 diesel::table! {
-    service_table (id) {
-        id -> Int4,
-        #[max_length = 255]
-        service_name -> Varchar,
-        #[max_length = 255]
-        nick_name -> Varchar,
-        #[max_length = 255]
-        service_point -> Varchar,
-        is_enable -> Bool,
-        update_time -> Timestamp,
-    }
-}
-
-diesel::table! {
     subsystem_table (id) {
         id -> Int4,
         #[max_length = 255]
@@ -46,7 +32,6 @@ diesel::table! {
         #[max_length = 255]
         url -> Varchar,
         is_enable -> Bool,
-        relate_service_id -> Int4,
         token -> Uuid,
         update_time -> Timestamp,
     }
@@ -103,7 +88,6 @@ diesel::table! {
 diesel::allow_tables_to_appear_in_same_query!(
     access_table,
     group_table,
-    service_table,
     subsystem_table,
     token_table,
     user_table,

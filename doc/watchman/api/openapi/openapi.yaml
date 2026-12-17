@@ -97,8 +97,9 @@ paths:
       description: >
         子系统直连链路的回源鉴权接口。调用方（子系统）把用户 JWT 原样作为
         `Authorization: Bearer <JWT>` 携带，由 JwtAuth 完成用户认证；
-        body 携带子系统自证（subsys_name/subsys_uuid）与目标资源（path/method），
-        本端校验子系统 name/uuid 匹配后对目标 path/method 做权限判定。
+        body 携带子系统自证（subsys_name/subsys_uuid）与目标 method。
+        本端校验子系统 name/uuid 匹配后，直接以 subsystem_table.id 为权限资源，
+        按用户所属组的最高权限与 method 判定；旧调用方附带的 path 不参与授权。
       operationId: authVerify
       security:
         - bearerAuth: []
@@ -108,7 +109,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [subsys_name, subsys_uuid, path, method]
+              required: [subsys_name, subsys_uuid, method]
               properties:
                 subsys_name:
                   type: string
@@ -119,7 +120,7 @@ paths:
                   description: 调用方子系统 UUID
                 path:
                   type: string
-                  description: 目标资源路径 (e.g. /api/table/query)
+                  description: 兼容旧调用方的可选字段，不参与权限判定
                 method:
                   type: string
                   description: 目标 HTTP 方法 (e.g. POST)
@@ -130,6 +131,8 @@ paths:
           description: body 字段缺失或不合法
         "401":
           description: 用户 JWT 无效或子系统 name/uuid 不匹配
+        "403":
+          description: 用户所属组对子系统的权限不允许该 method
 
   /auth/me/{id}:
     get:
@@ -309,85 +312,6 @@ paths:
         "200":
           description: 删除成功
 
-  # ====== Service Management ======
-  /service:
-    get:
-      summary: 获取所有服务
-      operationId: allService
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: 服务列表
-    post:
-      summary: 新建服务
-      operationId: newService
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [service_name]
-              properties:
-                service_name:
-                  type: string
-                nick_name:
-                  type: string
-                service_point:
-                  type: string
-                  description: 服务入口路径 (e.g. /api/hey)
-                is_enable:
-                  type: boolean
-      responses:
-        "200":
-          description: 创建成功
-    patch:
-      summary: 更新服务
-      operationId: updateService
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                id:
-                  type: integer
-                service_name:
-                  type: string
-                nick_name:
-                  type: string
-                service_point:
-                  type: string
-                is_enable:
-                  type: boolean
-      responses:
-        "200":
-          description: 更新成功
-    delete:
-      summary: 删除服务
-      operationId: deleteService
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [id]
-              properties:
-                id:
-                  type: integer
-      responses:
-        "200":
-          description: 删除成功
-
   # ====== Access Management ======
   /access:
     get:
@@ -400,7 +324,7 @@ paths:
           description: 权限列表
     post:
       summary: 新建权限
-      description: 为角色组分配对某个服务的访问权限级别
+      description: 为角色组分配对某个子系统的访问权限级别
       operationId: newAccess
       security:
         - bearerAuth: []
@@ -410,15 +334,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [service_id, group_id]
+              required: [subsys_id, group_id]
               properties:
-                service_id:
+                subsys_id:
                   type: integer
                 group_id:
                   type: integer
                 group_access:
                   type: integer
-                  description: 权限级别 (0=只读, 1=读写, 2=管理)
+                  description: 权限级别 (0=无权限, 1=只读(GET), 2=读写)
                 is_enable:
                   type: boolean
                 comment:
@@ -485,6 +409,7 @@ paths:
           description: 子系统列表
     post:
       summary: 注册新子系统
+      description: 子系统 ID 同时作为用户组权限的资源 ID，不再创建中间 service。
       operationId: newSubsystem
       security:
         - bearerAuth: []
@@ -505,8 +430,6 @@ paths:
                   type: string
                   format: uuid
                   description: 子系统认证UUID
-                relate_service_id:
-                  type: integer
                 is_enable:
                   type: boolean
       responses:
@@ -532,8 +455,6 @@ paths:
                   type: string
                 token:
                   type: string
-                relate_service_id:
-                  type: integer
                 is_enable:
                   type: boolean
       responses:

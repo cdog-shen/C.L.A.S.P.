@@ -54,13 +54,13 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
                 web::resource("/discovery/table/{schema}/{table}")
                     .route(web::get().to(discovery_manage::get_table)),
             )
-            .service(web::resource("/table/query").route(web::post().to(table_manage::query_table)))
+            .service(web::resource("/table/query").route(web::get().to(table_manage::query_table)))
             .service(web::resource("/table/new").route(web::post().to(table_manage::new_table)))
             .service(
-                web::resource("/table/update").route(web::post().to(table_manage::update_table)),
+                web::resource("/table/update").route(web::patch().to(table_manage::update_table)),
             )
             .service(
-                web::resource("/table/delete").route(web::post().to(table_manage::delete_table)),
+                web::resource("/table/delete").route(web::delete().to(table_manage::delete_table)),
             ),
     );
 

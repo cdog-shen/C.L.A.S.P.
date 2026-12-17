@@ -38,15 +38,15 @@ paths:
                 $ref: "#/components/schemas/MailManOk"
 
   /account_db/get:
-    post:
+    get:
       summary: 查询云账号
       operationId: getAccounts
       parameters:
-        - name: provider_name
+        - name: provider
           in: query
           schema:
             type: string
-        - name: account_id
+        - name: nick_name
           in: query
           schema:
             type: string
@@ -93,7 +93,7 @@ paths:
           description: 创建成功
 
   /account_db/update:
-    post:
+    patch:
       summary: 更新云账号
       operationId: updateAccount
       requestBody:
@@ -123,7 +123,7 @@ paths:
           description: 更新成功
 
   /account_db/delete:
-    post:
+    delete:
       summary: 删除云账号
       operationId: deleteAccount
       requestBody:
@@ -169,23 +169,22 @@ paths:
           description: 调用结果
 
   /script/get:
-    post:
+    get:
       summary: 获取可用脚本列表
       operationId: getScripts
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [provider_name, product_name]
-              properties:
-                provider_name:
-                  type: string
-                  description: 云厂商名称
-                product_name:
-                  type: string
-                  description: 产品名称 (e.g. cvm, lighthouse)
+      parameters:
+        - name: provider_name
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 云厂商名称
+        - name: product_name
+          in: query
+          required: true
+          schema:
+            type: string
+            description: 产品名称 (e.g. cvm, lighthouse)
       responses:
         "200":
           description: 脚本列表

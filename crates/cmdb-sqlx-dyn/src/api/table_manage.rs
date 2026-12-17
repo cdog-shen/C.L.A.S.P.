@@ -11,7 +11,7 @@ use crate::{
 };
 
 pub async fn query_table(
-    request: web::Json<TableQueryRequest>,
+    request: web::Query<TableQueryRequest>,
     pool: web::Data<PgPool>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     match table_service::query_records(request.into_inner(), pool.get_ref()).await {

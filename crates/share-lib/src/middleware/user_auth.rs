@@ -2,7 +2,7 @@
 //!
 //! 认证链路（按 `Authorization` header 的 scheme 区分，大小写不敏感）：
 //! - `Bearer <jwt>`：用户直连新链路。把用户 JWT 原样作为 `Authorization` 转发给 watchman
-//!   `POST /api/auth/verify` 回源鉴权（body 携带 `subsys_name`/`subsys_uuid`/`path`/`method`），
+//!   `POST /api/auth/verify` 回源鉴权（body 携带子系统身份与请求 `method`），
 //!   通过后把 `uid`（i32）写入 request extensions 放行；回源 401/403 原样映射，
 //!   网络失败/超时按 503 处理（需 feature `http`，individual 模式下整段编译期裁掉）
 //! - `uuid <uuid>`：watchman 转发旧链路。与本机 `subsys_uuid` 比对，一致放行
@@ -190,8 +190,7 @@ where
             );
             // 回源：把用户的 JWT 原样作为 Authorization 转发给 watchman（由其 JwtAuth 验签）
             let headers = vec![("authorization".to_owned(), format!("Bearer {credential}"))];
-            // 新约定 body：子系统自证（name + uuid）+ 目标资源（path + method），
-            // watchman 校验 name/uuid 匹配后做权限判定
+            // path 仅为兼容旧版 watchman 保留；权限由子系统 ID 与 method 决定
             let body = serde_json::json!({
                 "subsys_name": config.subsys_name,
                 "subsys_uuid": config.subsys_uuid,
@@ -288,8 +287,8 @@ where
                         d.get("permission").and_then(|v| v.as_i64()),
                     )
                 });
-                let (uid, permission) = match pair {
-                    Some((Some(uid), Some(perm))) => (uid, perm),
+                let uid = match pair {
+                    Some((Some(uid), Some(_))) => uid,
                     _ => {
                         return Ok(mme_into_response(
                             req,
@@ -302,20 +301,6 @@ where
                         ));
                     }
                 };
-
-                // 权限语义：2=读写放行；1=只读仅 GET 放行；其余拒绝
-                let permitted = permission == 2 || (permission == 1 && method == Method::GET);
-                if !permitted {
-                    return Ok(mme_into_response(
-                        req,
-                        MailManErr::new(
-                            403,
-                            "Forbidden",
-                            Some("read-only permission, write denied".to_string()),
-                            1,
-                        ),
-                    ));
-                }
 
                 // 把 uid 塞进 extensions，下游 handler 可取
                 req.extensions_mut().insert(uid);

@@ -79,18 +79,11 @@ const GROUP_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
 
 /// Whitelist for `access_table`, see `AccessModel::get_all_with_filter`.
 const ACCESS_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
-    ("service_id", FilterValueType::Int),
+    ("subsys_id", FilterValueType::Int),
     ("group_id", FilterValueType::Int),
     ("group_access", FilterValueType::Int),
     ("is_enable", FilterValueType::Bool),
     ("comment", FilterValueType::Str),
-];
-
-/// Whitelist for `service_table`, see `ServiceModel::get_all_with_filter`.
-const SERVICE_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
-    ("service_name", FilterValueType::Str),
-    ("is_enable", FilterValueType::Bool),
-    ("service_point", FilterValueType::Str),
 ];
 
 /// Whitelist for `subsystem_table`, see `SubsysModel::get_all_with_filter`.
@@ -98,7 +91,6 @@ const SUBSYS_FILTER_WHITELIST: &[(&str, FilterValueType)] = &[
     ("subsys_name", FilterValueType::Str),
     ("is_enable", FilterValueType::Bool),
     ("url", FilterValueType::Str),
-    ("relate_service_id", FilterValueType::Int),
 ];
 
 /// Whitelist for `webhook_table`, see `WebhookModel::get_all_with_filter`.
@@ -120,11 +112,6 @@ pub fn clean_group_filter(filter: Map<String, Value>) -> Map<String, Value> {
 /// Clean the filter for the `all_access` endpoint.
 pub fn clean_access_filter(filter: Map<String, Value>) -> Map<String, Value> {
     clean_filter(filter, ACCESS_FILTER_WHITELIST)
-}
-
-/// Clean the filter for the `all_service` endpoint.
-pub fn clean_service_filter(filter: Map<String, Value>) -> Map<String, Value> {
-    clean_filter(filter, SERVICE_FILTER_WHITELIST)
 }
 
 /// Clean the filter for the `all_subsys` endpoint.

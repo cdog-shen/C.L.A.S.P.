@@ -47,12 +47,10 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             // Template management APIs
             .service(web::scope("/template")
                 .service(web::resource("/get").route(web::get().to(template_manage::get_templates)))
-                .service(web::resource("/help")
-                    .route(web::get().to(template_manage::get_template_help))
-                    .route(web::post().to(template_manage::post_template_help)))
+                .service(web::resource("/help").route(web::get().to(template_manage::get_template_help)))
                 .service(web::resource("/new").route(web::post().to(template_manage::create_template)))
-                .service(web::resource("/update").route(web::post().to(template_manage::update_template)))
-                .service(web::resource("/delete").route(web::post().to(template_manage::delete_template)))
+                .service(web::resource("/update").route(web::patch().to(template_manage::update_template)))
+                .service(web::resource("/delete").route(web::delete().to(template_manage::delete_template)))
                 .wrap(user_auth()))
             // Notification record APIs
             .service(web::scope("/record")
@@ -61,14 +59,14 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             // Channel config APIs
             .service(web::scope("/channel")
                 .service(web::resource("/get").route(web::get().to(channel_manage::get_channel_configs)))
-                .service(web::resource("/update").route(web::post().to(channel_manage::update_channel_config)))
+                .service(web::resource("/update").route(web::patch().to(channel_manage::update_channel_config)))
                 .wrap(user_auth()))
             // Alias management APIs
             .service(web::scope("/alias")
                 .service(web::resource("/get").route(web::get().to(alias_manage::get_aliases)))
                 .service(web::resource("/new").route(web::post().to(alias_manage::create_alias)))
-                .service(web::resource("/update").route(web::post().to(alias_manage::update_alias)))
-                .service(web::resource("/delete").route(web::post().to(alias_manage::delete_alias)))
+                .service(web::resource("/update").route(web::patch().to(alias_manage::update_alias)))
+                .service(web::resource("/delete").route(web::delete().to(alias_manage::delete_alias)))
                 .wrap(user_auth())),
     );
 }

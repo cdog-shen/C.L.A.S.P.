@@ -68,7 +68,7 @@ paths:
       description: 按 watchman 子系统注册接口所需字段预填 JSON；响应含 subsys_uuid（子系统凭证），需认证
       responses:
         "200":
-          description: 注册信息（MailManOk 包装，data 含 subsys_name / url / token / relate_service_id / is_enable）
+          description: 注册信息（MailManOk 包装，data 含 subsys_name / url / token / is_enable）
           content:
             application/json:
               schema:
@@ -80,7 +80,6 @@ paths:
                   subsys_name: "yell"
                   url: "http://127.0.0.1:9005"
                   token: "550e8400-e29b-41d4-a716-446655440000"
-                  relate_service_id: 0
                   is_enable: true
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -215,39 +214,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
-    post:
-      summary: 获取指定模板的模拟渲染示例（body 传 name）
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name:
-                  type: string
-      responses:
-        "200":
-          description: 渠道类型 -> 模拟渲染后的 payload（MailManOk 包装，data 为 TemplateExample）
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/MailManOk"
-                  - type: object
-                    properties:
-                      data:
-                        $ref: "#/components/schemas/TemplateExample"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
   /api/template/new:
     post:
       summary: 创建模板
@@ -283,7 +249,7 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/template/update:
-    post:
+    patch:
       summary: 更新模板
       description: id 必填，其余字段可选（只更新提供的字段）；id 不存在返回 400。
       requestBody:
@@ -321,7 +287,7 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/template/delete:
-    post:
+    delete:
       summary: 删除模板
       description: id 不存在返回 400。
       requestBody:
@@ -421,7 +387,7 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/channel/update:
-    post:
+    patch:
       summary: 创建或更新（upsert）通道配置实例
       description: 按 channel_type + name 联合键 upsert；is_enabled 缺省为 true。
       requestBody:
@@ -534,7 +500,7 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/alias/update:
-    post:
+    patch:
       summary: 更新 alias
       description: id 必填，其余字段可选；id 不存在返回 400。
       requestBody:
@@ -571,7 +537,7 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /api/alias/delete:
-    post:
+    delete:
       summary: 删除 alias
       description: id 不存在返回 400。
       requestBody:

@@ -61,7 +61,6 @@ pub async fn new_subsys(
                     1,
                 )))?,
         ),
-        relate_service_id: Some(subsys_info.relate_service_id.unwrap_or(0)),
         is_enable: Some(subsys_info.is_enable.unwrap_or(false)),
         update_time: subsys_info.update_time,
     };

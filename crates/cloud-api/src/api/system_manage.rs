@@ -44,7 +44,6 @@ pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
         "subsys_name": register_name,
         "url": format!("http://{listen_addr}:{listen_port}"),
         "token": subsys_uuid,
-        "relate_service_id": 0,
         "is_enable": true,
     });
 

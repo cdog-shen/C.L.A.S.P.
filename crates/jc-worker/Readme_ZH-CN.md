@@ -23,7 +23,7 @@ Worker 是稳定节点上的 MQ 消费者和 Executor 监督器，不直接加�
 
 ## CMDB 直连客户端
 
-`script/util/cmdb.py` 直接调用 `POST {CMDB_API_ROOT}/table/{query,new,update,delete}`，不再使用 Watchman 的旧中枢转发接口。默认 API 根为 `http://127.0.0.1:9006/api`；使用反向代理或其他 CMDB 实例时，将 `CMDB_API_ROOT` 配置为完整 API 根。
+`script/util/cmdb.py` 直连 `{CMDB_API_ROOT}/table/{query,new,update,delete}`，分别使用 GET、POST、PATCH、DELETE，不再使用 Watchman 的旧中枢转发接口。查询的过滤对象经 JSON 编码后放入 `query` 查询参数。默认 API 根为 `http://127.0.0.1:9006/api`；使用反向代理或其他 CMDB 实例时，将 `CMDB_API_ROOT` 配置为完整 API 根。
 
 鉴权优先读取 `WATCHMAN_JWT`，否则使用服务管理器注入的 `OP_USERNAME` 和 `OP_PASSWD` 登录，不再提供内置账号默认值或固定用户 ID。收到 401 时，仅在配置了账号凭据的情况下重新登录并重试一次；目标 API 仍负责逐请求验证 token。`WATCHMAN_API_ROOT` 保持路径前缀语义，直连本机 Watchman 时设为空字符串。TLS 验证默认启用，可通过 `CMDB_CA_BUNDLE` 指定私有 CA。
 

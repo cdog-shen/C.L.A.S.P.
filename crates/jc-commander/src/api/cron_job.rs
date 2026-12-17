@@ -11,9 +11,9 @@ use share_lib::err_mapping::MailManErrResponser;
 
 use crate::{api::filter, model::cron_job::CronJobInfo, service::cron_job};
 
-// POST /api/cron_job/get
+// GET /api/cron/get
 pub async fn get_all(
-    query: web::Json<Map<String, Value>>,
+    query: web::Query<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     match cron_job::get_all(filter::clean_cron_job_filter(query.into_inner()), &pool).await {
@@ -62,7 +62,7 @@ pub async fn new(
     }
 }
 
-// POST /api/cron_job/update
+// PATCH /api/cron/update
 pub async fn update(
     map: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
@@ -77,7 +77,7 @@ pub async fn update(
     }
 }
 
-// DELETE /api/cron_job/delete
+// DELETE /api/cron/delete
 pub async fn delete(
     map: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

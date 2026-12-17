@@ -15,7 +15,6 @@ pub struct SubsystemModel {
     pub subsys_name: String,
     pub url: String,
     pub is_enable: bool,
-    pub relate_service_id: i32,
     pub token: uuid::Uuid,
     pub update_time: chrono::NaiveDateTime,
 }
@@ -27,7 +26,6 @@ pub struct SubsystemInfo {
     pub subsys_name: Option<String>,
     pub url: Option<String>,
     pub is_enable: Option<bool>,
-    pub relate_service_id: Option<i32>,
     pub token: Option<uuid::Uuid>,
     pub update_time: Option<chrono::NaiveDateTime>,
 }
@@ -49,10 +47,6 @@ impl SubsystemInfo {
             },
             is_enable: match map.get("is_enable") {
                 Some(value) => value.as_bool(),
-                None => None,
-            },
-            relate_service_id: match map.get("relate_service_id") {
-                Some(value) => value.as_i64().map(|v| v as i32),
                 None => None,
             },
             token: match map.get("token") {

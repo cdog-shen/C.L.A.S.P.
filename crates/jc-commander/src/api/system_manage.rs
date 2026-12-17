@@ -44,12 +44,11 @@ pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
     let url = format!("http://{listen_addr}:{listen_port}");
 
     // 字段对齐 watchman SubsysInfo::from_map：
-    // subsys_name/url/token 必填；relate_service_id 默认 0；is_enable 预填 true（注册即用，与其他子系统一致）
+    // subsys_name/url/token 必填；is_enable 预填 true（注册即用，与其他子系统一致）
     let help_data = serde_json::json!({
         "subsys_name": register_name,
         "url": url,
         "token": subsys_uuid,
-        "relate_service_id": 0,
         "is_enable": true,
     });
 

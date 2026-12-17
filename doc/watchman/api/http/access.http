@@ -14,7 +14,7 @@ Authorization: {{token}}
 Content-Type: application/json
 
 {
-    "service_id": 0,
+    "subsys_id": 1,
     "group_id": 0,
     "group_access": 0,
     "is_enable": false,

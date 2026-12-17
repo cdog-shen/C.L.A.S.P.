@@ -11,13 +11,13 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
     let api_scope = web::scope("/api")
         .service(web::resource("/hey").route(web::post().to(hey_hi_hello::hey)))
         .service(web::scope("/account_db")
-            .service(web::resource("/get").route(web::post().to(account_manage::get_all)))
+            .service(web::resource("/get").route(web::get().to(account_manage::get_all)))
             .service(web::resource("/new").route(web::post().to(account_manage::new)))
-            .service(web::resource("/update").route(web::post().to(account_manage::update)))
-            .service(web::resource("/delete").route(web::post().to(account_manage::delete))))
+            .service(web::resource("/update").route(web::patch().to(account_manage::update)))
+            .service(web::resource("/delete").route(web::delete().to(account_manage::delete))))
         .service(web::scope("/script")
             .service(web::resource("/call").route(web::post().to(script_caller::run)))
-            .service(web::resource("/get").route(web::post().to(script_caller::get))));
+            .service(web::resource("/get").route(web::get().to(script_caller::get))));
 
     // refresh_master 依赖向 master 回源注册，individual 模式下裁掉
     #[cfg(not(feature = "individual"))]

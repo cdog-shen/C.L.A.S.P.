@@ -9,7 +9,9 @@ C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）是一个 Rus
 登录按用户 `auth_source` 支持 DB 与 LDAP；LDAP 只负责验密，本地用户、JWT 与 RBAC 语义不变。
 调用模型双链路并存（过渡期，设计见 `doc/design_subsystem_direct_auth-CN.md`）：
 用户持 JWT **直连子系统**，子系统向 watchman `POST /api/auth/verify` **回源鉴权**后本地执行；
+直连授权按 `access_table.subsys_id = subsystem_table.id` 与请求 Method 判定，service 中间层已移除；Watchman 自身 API 使用内置 watchman 子系统，旧代理按目标子系统授权；
 旧的 `POST /api/subsystem_call/{subsystem_name}` 中枢转发链路在调用方迁移完成前保留，最终下线。
+子系统读/更新/删除接口分别使用 GET/PATCH/DELETE，创建和有副作用的动作使用 POST。
 公共能力收敛在 `share-lib`（配置读取、日志、MailMan 消息结构、web 错误响应映射、统一鉴权中间件）。
 
 ## 仓库布局（Cargo workspace）

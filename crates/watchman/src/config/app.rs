@@ -30,7 +30,7 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
                 // 子系统回源鉴权（POST /api/auth/verify）：调用方直接把用户 JWT 作为
                 // Authorization Bearer 携带，由 scope 级 JwtAuth 完成用户认证（uid 注入
                 // extensions）；PermissionCheck 经 permit_bypass 白名单跳过——真正做权限
-                // 判定的是 handler 内 body 携带的目标 path/method
+                // 判定的是 handler 内子系统 ID 与 body 携带的 method
                 .service(web::resource("/verify").route(web::post().to(auth_manage::verify)))
                 // UID check (No need to check permission)
                 .service(web::resource("/me/{id}").route(web::get().to(account_manage::get_me))))
@@ -45,12 +45,6 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
                 .route(web::post().to(group_manage::new_group))
                 .route(web::patch().to(group_manage::update_group))
                 .route(web::delete().to(group_manage::delete_group)))
-            // service management
-            .service(web::resource("/service")
-                .route(web::get().to(service_manage::all_service))
-                .route(web::post().to(service_manage::new_service))
-                .route(web::patch().to(service_manage::update_service))
-                .route(web::delete().to(service_manage::delete_service)))
             // access management
             .service(web::resource("/access")
                 .route(web::get().to(access_manage::all_access))

@@ -9,9 +9,9 @@ use share_lib::err_mapping::MailManErrResponser;
 
 use crate::{api::filter, service::job_log};
 
-// POST /api/job_log/get
+// GET /api/log/get
 pub async fn get_all(
-    query: web::Json<Map<String, Value>>,
+    query: web::Query<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<HttpResponse, MailManErrResponser> {
     match job_log::get_all(filter::clean_job_log_filter(query.into_inner()), &pool).await {
@@ -35,7 +35,7 @@ pub async fn get_all(
 //     }
 // }
 
-// DELETE /api/job_log/delete
+// DELETE /api/log/delete
 pub async fn delete(
     map: web::Json<Map<String, Value>>,
     pool: web::Data<Pool<ConnectionManager<PgConnection>>>,

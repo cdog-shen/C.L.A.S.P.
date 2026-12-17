@@ -46,7 +46,6 @@ pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
         "url": format!("http://{listen_addr}:{listen_port}"),
         "token": subsys_uuid,
         "is_enable": true,
-        "relate_service_id": 0,
     });
 
     Ok(HttpResponse::Ok().json(MailManOk::new(

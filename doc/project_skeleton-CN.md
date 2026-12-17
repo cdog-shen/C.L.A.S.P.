@@ -113,8 +113,10 @@ Diesel 表定义集中在 `model/schema.rs`（diesel CLI 生成），禁止手�
 鉴权中间件按 crate 角色分两类：
 
 - **watchman（鉴权源）**：本地 `middleware/auth_middleware.rs` 提供 `JwtAuth` 与
-  `PermissionCheck` 两个 actix Transform，在 `config/app.rs` 中按需 wrap；其鉴权逻辑与
-  `service/auth_service.rs`（`/api/auth/verify` 回源鉴权接口）共用同一实现，两处语义必须一致。
+  `PermissionCheck` 两个 actix Transform，在 `config/app.rs` 中按需 wrap；与
+  `service/auth_service.rs` 共用 token 认证、用户组权限与 method 判定。权限直接通过
+  `access_table.subsys_id = subsystem_table.id` 关联；Watchman 自身 API 使用内置 watchman
+  子系统，旧代理按目标子系统授权，service 中间层已移除。
 - **子系统 crate**：统一使用 share-lib 的 `UserAuth` 中间件
   （`crates/share-lib/src/middleware/user_auth.rs`），本地 `auth_middleware.rs` 已全部删除，
   详见下文「横切组件」一节。
