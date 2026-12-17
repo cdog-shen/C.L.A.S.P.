@@ -124,7 +124,7 @@ impl JobLogModel {
 }
 
 impl JobLogModel {
-    pub fn new(info: &JobLogInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
+    pub fn new_table(info: &JobLogInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
         match diesel::insert_into(job_log).values(info).execute(conn) {
             Ok(num_of_eff) => Ok(num_of_eff),
             Err(e) => Err((UNKNOW_ERROR_CODE, e.to_string())),

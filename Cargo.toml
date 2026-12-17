@@ -35,7 +35,6 @@ actix-service = "2.0.3"
 actix-cors = "0.7.2"
 actix-multipart = "0.8.1"
 # DB dependencies
-diesel_migrations = "2.3.2"
 diesel = { version = "2.3.12", features = [
     "postgres",
     "r2d2",
@@ -65,7 +64,6 @@ ureq = { version = "3.4.0", features = ["charset", "json"] }
 lapin = "4.10.0"
 # auth dependencies
 jsonwebtoken = { version = "11.0.0", features = ["rust_crypto"] }
-bcrypt = "0.19.3"
 base64 = "0.23.1"
 ldap3 = { version = "0.12.1", default-features = false, features = [
     "tls-rustls-ring",

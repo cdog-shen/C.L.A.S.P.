@@ -34,7 +34,7 @@ pub async fn new_webhook<'a>(
     webhook: WebhookInfo,
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, String>, MailManErr<'a, String>> {
-    match WebhookModel::new(&webhook, &mut pool.get().unwrap()) {
+    match WebhookModel::new_table(&webhook, &mut pool.get().unwrap()) {
         Ok(msg) => Ok(MailManOk::new(
             200,
             "Service: Create webhook",

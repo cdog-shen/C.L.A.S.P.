@@ -73,14 +73,12 @@ impl LogServiceTopicInfo {
                 Some(value) => value.as_str().map(|s| s.to_string()),
                 None => None,
             },
-            hot_period: match map.get("hot_period") {
-                Some(value) => Some(value.as_i64().map_or(0, |i| i as i32)),
-                None => None,
-            },
-            period: match map.get("period") {
-                Some(value) => Some(value.as_i64().map_or(0, |i| i as i32)),
-                None => None,
-            },
+            hot_period: map
+                .get("hot_period")
+                .map(|value| value.as_i64().map_or(0, |i| i as i32)),
+            period: map
+                .get("period")
+                .map(|value| value.as_i64().map_or(0, |i| i as i32)),
             index: match map.get("index") {
                 Some(value) => value.as_bool(),
                 None => None,
@@ -155,7 +153,10 @@ impl LogServiceTopicModel {
 }
 
 impl LogServiceTopicModel {
-    pub fn new(info: &LogServiceTopicInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
+    pub fn new_table(
+        info: &LogServiceTopicInfo,
+        conn: &mut PgConnection,
+    ) -> Result<usize, (u8, String)> {
         match diesel::insert_into(logservice_topic)
             .values(info)
             .execute(conn)

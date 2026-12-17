@@ -12,7 +12,6 @@ pub fn read_config(
     match file_ptr.seek(SeekFrom::Start(0)) {
         Ok(_) => {
             data_structure::MailManOk::new(0, "Config file reset success", None::<&str>);
-            ()
         }
         Err(e) => {
             return Err(data_structure::MailManErr::new(
@@ -72,7 +71,7 @@ mod tests {
     #[test]
     fn test_read_config_success() {
         let path = "Cargo.toml";
-        let mut file = std::fs::File::open(&path).expect("Unable to open config file");
+        let mut file = std::fs::File::open(path).expect("Unable to open config file");
         let result = read_config(&mut file);
 
         println!("{:?}", result);

@@ -45,7 +45,7 @@ GitHub/Gitea workflow 因平台约束分别保留在 `.github/workflows/` 与 `.
 ```sh
 cargo fmt --all                # 格式化（CI/提交前用 -- --check）
 cargo check --workspace        # 快速检查
-cargo clippy --workspace --all-targets   # lint（目前仅记录警告，未开 -D warnings）
+cargo clippy --workspace --all-targets -- -D warnings   # lint（全部警告视为错误）
 cargo build --release --workspace        # 全量构建，产物在 target/release/
 ```
 
@@ -54,7 +54,7 @@ cargo build --release --workspace        # 全量构建，产物在 target/relea
 ```sh
 build/build_all_ws.sh        # release 构建 + 拷贝二进制到 ./dist/
 build/check_all_ws.sh        # cargo check --workspace --all-targets
-build/clippy_all_ws.sh       # cargo clippy --workspace --all-targets
+build/clippy_all_ws.sh       # cargo clippy --workspace --all-targets -- -D warnings
 build/fmt_all_ws.sh          # cargo fmt --all（参数透传，如 -- --check）
 build/clean_all_ws.sh        # cargo clean
 build/start.sh               # 本地后台拉起全部服务

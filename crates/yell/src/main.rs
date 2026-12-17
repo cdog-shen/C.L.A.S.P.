@@ -39,7 +39,7 @@ async fn main() -> io::Result<()> {
     }
 
     // config out put
-    println!("config is {:#?}", &*server::GLOBAL_CONFIG);
+    println!("config is {:#?}", *server::GLOBAL_CONFIG);
 
     // init logger
     logger::init_logger(
@@ -84,8 +84,8 @@ async fn main() -> io::Result<()> {
         .collect();
     let app_url = format!(
         "{}:{}",
-        &*server::GLOBAL_CONFIG.read().unwrap().listen_addr,
-        &server::GLOBAL_CONFIG.read().unwrap().listen_port
+        server::GLOBAL_CONFIG.read().unwrap().listen_addr.as_str(),
+        server::GLOBAL_CONFIG.read().unwrap().listen_port
     );
     let workers = server::GLOBAL_CONFIG.read().unwrap().workers as usize;
 

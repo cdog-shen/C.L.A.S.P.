@@ -70,7 +70,7 @@ impl SubsysInfo {
             token: map
                 .get("token")
                 .and_then(|v| v.as_str())
-                .and_then(|s| Some(s.parse::<uuid::Uuid>().expect("token MUST BE a valid UUID"))),
+                .map(|s| s.parse::<uuid::Uuid>().expect("token MUST BE a valid UUID")),
 
             update_time: Some(Local::now().naive_local()),
         };
@@ -117,7 +117,7 @@ impl SubsysModel {
             Ok(subsys) => Ok(subsys),
             Err(NotFound) => Err((
                 BAD_REQUEST_CODE,
-                format!("can NOT find subsystem id: {}.", &subsys_id),
+                format!("can NOT find subsystem id: {}.", subsys_id),
             )),
             Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow Error: {e}."))),
         }
@@ -137,7 +137,7 @@ impl SubsysModel {
             Ok(subsys_info) => Ok(subsys_info),
             Err(NotFound) => Err((
                 BAD_REQUEST_CODE,
-                format!("can NOT find subsystem uuid: {}.", &subsys_uuid),
+                format!("can NOT find subsystem uuid: {}.", subsys_uuid),
             )),
             Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow Error: {e}."))),
         }
@@ -156,7 +156,7 @@ impl SubsysModel {
             Ok(subsys_info) => Ok(subsys_info),
             Err(NotFound) => Err((
                 BAD_REQUEST_CODE,
-                format!("can NOT find subsystem: {}.", &name),
+                format!("can NOT find subsystem: {}.", name),
             )),
             Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow Error: {e}."))),
         }

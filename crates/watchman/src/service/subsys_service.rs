@@ -177,22 +177,18 @@ pub async fn delete_subsys<'a>(
             Some(format!("Line changed: {msg}")),
         )),
         Err(msg) => match msg.0 {
-            1 => {
-                return Err(MailManErr::new(
-                    400,
-                    "Service: Delete subsystem",
-                    Some(msg.1),
-                    1,
-                ));
-            }
-            _ => {
-                return Err(MailManErr::new(
-                    500,
-                    "Service: Delete subsystem",
-                    Some(msg.1),
-                    1,
-                ));
-            }
+            1 => Err(MailManErr::new(
+                400,
+                "Service: Delete subsystem",
+                Some(msg.1),
+                1,
+            )),
+            _ => Err(MailManErr::new(
+                500,
+                "Service: Delete subsystem",
+                Some(msg.1),
+                1,
+            )),
         },
     }
 }
@@ -241,12 +237,12 @@ pub async fn call<'a>(
         }
     };
 
-    let url = format!("{}/{}/{}", &target.url, target_path, operation);
+    let url = format!("{}/{}/{}", target.url, target_path, operation);
     let headers = [
         ("Content-Type".to_string(), "application/json".to_string()),
         (
             "Authorization".to_string(),
-            format!("uuid {}", &target.token),
+            format!("uuid {}", target.token),
         ),
         ("Connection".to_string(), "close".to_string()),
     ];
@@ -262,7 +258,7 @@ pub async fn call<'a>(
             "Service: Call Subsystem",
             Some(format!(
                 "Subsystem: {}. Error: {}",
-                &subsys_name,
+                subsys_name,
                 msg.msg.unwrap_or_default()
             )),
             1,

@@ -94,7 +94,7 @@ Diesel 表定义集中在 `model/schema.rs`（diesel CLI 生成），禁止手�
 
 ### 数据库迁移（决策）
 
-迁移文件放在各 crate 的 `migrations/` 目录。Diesel crate 的固定迁移按目录同时提供 `up.sql` 与 `down.sql`，一律使用 diesel CLI 手工执行（`diesel migration run`）；SQLx crate 的固定迁移使用 SQLx reversible migration 的 `*.up.sql` / `*.down.sql` 文件对，由 SQLx CLI 手工执行。用户动态模型的 migration 必须独立设计与记录，不能与固定迁移混放；cmdb-sqlx-dyn 将其保存在元数据表中，通过独立接口显式 apply，并记录定义快照、up/down SQL、状态和失败原因。服务启动与热重载时均不自动执行迁移，避免并发与权限风险。`diesel_migrations` 依赖虽已声明但当前未使用，仍予保留——作为将来 embed 迁移的预备，且移除它不改变任何行为。
+迁移文件放在各 crate 的 `migrations/` 目录。Diesel crate 的固定迁移按目录同时提供 `up.sql` 与 `down.sql`，一律使用 diesel CLI 手工执行（`diesel migration run`）；SQLx crate 的固定迁移使用 SQLx reversible migration 的 `*.up.sql` / `*.down.sql` 文件对，由 SQLx CLI 手工执行。用户动态模型的 migration 必须独立设计与记录，不能与固定迁移混放；cmdb-sqlx-dyn 将其保存在元数据表中，通过独立接口显式 apply，并记录定义快照、up/down SQL、状态和失败原因。服务启动与热重载时均不自动执行迁移，避免并发与权限风险。当前未声明 `diesel_migrations` 依赖，固定迁移继续由 CLI 手工执行。
 
 ### 清洗层的职责划分
 

@@ -10,7 +10,7 @@ use crate::config::server::GLOBAL_CONFIG;
 use crate::infra::file_op;
 
 pub async fn check<'a>(
-    path: &PathBuf,
+    path: &Path,
 ) -> Result<MailManOk<'a, serde_json::Value>, MailManErr<'a, String>> {
     if file_op::is_file(path) {
         Ok(MailManOk::new(
@@ -57,7 +57,7 @@ pub async fn download<'a>(path: &Path) -> Result<Vec<u8>, MailManErr<'a, String>
     }
 }
 
-pub async fn prepare_path(original: &str, root: &PathBuf) -> Result<PathBuf, String> {
+pub async fn prepare_path(original: &str, root: &Path) -> Result<PathBuf, String> {
     let safe = sanitize(original);
     let dir = root.join("upload");
     file_op::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -67,7 +67,7 @@ pub async fn prepare_path(original: &str, root: &PathBuf) -> Result<PathBuf, Str
 /// upload 编排：multipart 流式解析 → 限额累计 → 原子写入
 pub async fn upload<'a>(
     mut payload: Multipart,
-    root: &PathBuf,
+    root: &Path,
 ) -> Result<MailManOk<'a, String>, MailManErr<'a, String>> {
     let limit = GLOBAL_CONFIG.read().unwrap().file_size_limit;
 

@@ -147,7 +147,7 @@ impl CloudserverInstanceModel {
 }
 
 impl CloudserverInstanceModel {
-    pub fn new(
+    pub fn new_table(
         info: &CloudserverInstanceInfo,
         conn: &mut PgConnection,
     ) -> Result<usize, (u8, String)> {

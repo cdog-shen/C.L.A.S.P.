@@ -110,7 +110,10 @@ impl CloudAccountModel {
 }
 
 impl CloudAccountModel {
-    pub fn new(info: &CloudAccountInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
+    pub fn new_table(
+        info: &CloudAccountInfo,
+        conn: &mut PgConnection,
+    ) -> Result<usize, (u8, String)> {
         match diesel::insert_into(cloud_account)
             .values(info)
             .execute(conn)

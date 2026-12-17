@@ -49,21 +49,6 @@ pub struct UpdateNotificationRecord {
 }
 
 impl NotificationRecord {
-    /// 根据 ID 获取通知记录
-    pub fn get_by_id(
-        record_id: i32,
-        conn: &mut PgConnection,
-    ) -> Result<Option<Self>, (u8, String)> {
-        match notification_records
-            .filter(id.eq(record_id))
-            .first::<NotificationRecord>(conn)
-        {
-            Ok(record) => Ok(Some(record)),
-            Err(diesel::result::Error::NotFound) => Ok(None),
-            Err(e) => Err((UNKNOWN_ERROR_CODE, e.to_string())),
-        }
-    }
-
     /// 根据过滤器获取通知记录列表
     pub fn get_with_filter(
         filter: &Map<String, Value>,

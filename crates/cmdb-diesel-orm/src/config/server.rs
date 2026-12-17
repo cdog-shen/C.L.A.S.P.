@@ -171,7 +171,7 @@ impl AllConfigs {
                     ),
                     0,
                 );
-                &uuid
+                uuid
             })
             .to_string();
 

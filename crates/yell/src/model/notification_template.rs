@@ -52,23 +52,6 @@ pub struct UpdateNotificationTemplate {
 }
 
 impl NotificationTemplate {
-    /// 根据 ID 获取模板
-    pub fn get_by_id(
-        template_id: i32,
-        conn: &mut PgConnection,
-    ) -> Result<Option<Self>, (u8, String)> {
-        match notification_templates
-            .filter(id.eq(template_id))
-            .filter(is_enabled.eq(Some(true)))
-            .select(NotificationTemplate::as_select())
-            .first(conn)
-        {
-            Ok(template) => Ok(Some(template)),
-            Err(diesel::result::Error::NotFound) => Ok(None),
-            Err(e) => Err((UNKNOWN_ERROR_CODE, e.to_string())),
-        }
-    }
-
     /// 根据名称获取模板
     pub fn get_by_name(
         template_name: &str,

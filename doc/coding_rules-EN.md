@@ -14,7 +14,7 @@ Formatting checks and clippy must pass before every commit; both run at workspac
 
 ```sh
 build/fmt_all_ws.sh -- --check    # equivalent to cargo fmt --all -- --check
-build/clippy_all_ws.sh            # equivalent to cargo clippy --workspace --all-targets
+build/clippy_all_ws.sh            # equivalent to cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 - The root `rustfmt.toml` is the single source of formatting configuration,
@@ -22,10 +22,7 @@ build/clippy_all_ws.sh            # equivalent to cargo clippy --workspace --all
   Do not override it with personal editor formatting settings.
 - Do not use `#[allow(...)]` or `#[rustfmt::skip]` to bypass lints or formatting
   unless a comment clearly explains why.
-- clippy currently does not use `-D warnings` (baseline warnings are only recorded;
-  see "Current Status & Exceptions"), but the rule is: new code must not introduce
-  any new clippy warnings. Before changing a file, run clippy to record the
-  baseline; after the change, verify nothing new appeared.
+- `cargo clippy --workspace --all-targets -- -D warnings` must pass across the entire workspace; new warnings are not allowed.
 
 ## Dependency Management: Version Numbers Only in the Root Cargo.toml
 
@@ -181,11 +178,7 @@ git, not in comments. See the comments guideline `doc/comments-EN.md` for detail
 The following are real gaps between the codebase and the rules above. They are
 legacy status pending convergence, not examples to follow:
 
-- **clippy does not use `-D warnings`**: `build/clippy_all_ws.sh` runs
-  `cargo clippy --workspace --all-targets`; warnings are currently recorded but do
-  not block. The rule still requires zero new warnings in new code; once the
-  baseline is cleared, enabling `-D warnings` in CI can be considered.
-- **`pool.get().unwrap()` in middleware / services**: a failed pool checkout panics
+- **clippy strict mode is enabled**: `build/clippy_all_ws.sh` and Gitea CI both use `-D warnings`, so every warning fails the check.- **`pool.get().unwrap()` in middleware / services**: a failed pool checkout panics
   on the request path, violating the rule in section 3, but it is widespread today,
   e.g. `crates/watchman/src/middleware/auth_middleware.rs` (around lines 140,
   146, 151, 157, 167, 365, 486) and `crates/watchman/src/service/account_service.rs`,

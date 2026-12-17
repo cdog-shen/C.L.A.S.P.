@@ -143,7 +143,10 @@ impl WebhookModel {
 
 // update implement
 impl WebhookModel {
-    pub fn new(webhook_info: &WebhookInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
+    pub fn new_table(
+        webhook_info: &WebhookInfo,
+        conn: &mut PgConnection,
+    ) -> Result<usize, (u8, String)> {
         match diesel::insert_into(webhook_table)
             .values(webhook_info)
             .execute(conn)

@@ -113,7 +113,7 @@ impl CronJobModel {
 }
 
 impl CronJobModel {
-    pub fn new(info: &CronJobInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
+    pub fn new_table(info: &CronJobInfo, conn: &mut PgConnection) -> Result<usize, (u8, String)> {
         match diesel::insert_into(cron_job).values(info).execute(conn) {
             Ok(num_of_eff) => Ok(num_of_eff),
             Err(e) => Err((UNKNOW_ERROR_CODE, e.to_string())),

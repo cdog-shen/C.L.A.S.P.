@@ -38,7 +38,7 @@ pub async fn new_table<'a>(
     data: LogServiceTopicInfo,
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, Value>, MailManErr<'a, String>> {
-    match LogServiceTopicModel::new(&data, &mut pool.get().unwrap()) {
+    match LogServiceTopicModel::new_table(&data, &mut pool.get().unwrap()) {
         Ok(msg) => Ok(MailManOk::new(
             200,
             "Service: Create LogService",

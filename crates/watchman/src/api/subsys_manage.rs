@@ -53,7 +53,6 @@ pub async fn new_subsys(
         token: Some(
             subsys_info
                 .token
-                .clone()
                 .ok_or(MailManErrResponser::mapping_from_mme(MailManErr::new(
                     400,
                     "Bad Request",

@@ -12,15 +12,13 @@
 
 ```sh
 build/fmt_all_ws.sh -- --check    # 等价于 cargo fmt --all -- --check
-build/clippy_all_ws.sh            # 等价于 cargo clippy --workspace --all-targets
+build/clippy_all_ws.sh            # 等价于 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 - 格式化配置以根目录 `rustfmt.toml` 为唯一来源，当前为 `edition = "2024"`、`style_edition = "2024"`。
   禁止在编辑器里套用个人格式化规则覆盖它。
 - 禁止用 `#[allow(...)]` 或 `#[rustfmt::skip]` 绕过 lint / 格式化，除非有明确注释说明原因。
-- clippy 当前未开启 `-D warnings`（仅记录基线警告，见「现状与例外」），但规则上要求：
-  新代码不得引入任何新的 clippy 警告。改动文件前建议先跑一次 clippy 记录基线，
-  改完对比确认无新增。
+- 必须保持 `cargo clippy --workspace --all-targets -- -D warnings` 全量通过，禁止引入新的警告。
 
 ## 依赖管理：版本号只允许出现在根 Cargo.toml
 
@@ -158,10 +156,7 @@ pub async fn new_user<'a>(
 
 以下为当前代码与上述规则的实际差距，属待收敛的现状，不是新的写法范例：
 
-- **clippy 未开 `-D warnings`**：`build/clippy_all_ws.sh` 执行的是
-  `cargo clippy --workspace --all-targets`，警告目前仅记录、不阻断。
-  规则上仍要求新代码零新增警告；待基线清零后可考虑在 CI 加 `-D warnings`。
-- **middleware / service 中的 `pool.get().unwrap()`**：连接池取连接失败在请求路径上
+- **clippy 严格模式已启用**：`build/clippy_all_ws.sh` 与 Gitea CI 均使用 `-D warnings`，全部警告都会阻断检查。- **middleware / service 中的 `pool.get().unwrap()`**：连接池取连接失败在请求路径上
   直接 panic 不符合第 3 节规则，但目前遍布各处，如
   `crates/watchman/src/middleware/auth_middleware.rs`（`pool.get().unwrap()` 出现于
   约 140、146、151、157、167、365、486 行）与

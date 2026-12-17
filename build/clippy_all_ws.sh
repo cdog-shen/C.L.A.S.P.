@@ -12,6 +12,6 @@ for dir in $DIRS; do
     fi
 done
 
-cargo clippy --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
 
 exit 0

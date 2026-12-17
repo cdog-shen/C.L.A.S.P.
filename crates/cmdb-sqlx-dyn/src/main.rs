@@ -69,7 +69,7 @@ async fn main() -> std::io::Result<()> {
     let app_url = format!(
         "{}:{}",
         &*server::GLOBAL_CONFIG.read().unwrap().listen_addr,
-        &server::GLOBAL_CONFIG.read().unwrap().listen_port
+        server::GLOBAL_CONFIG.read().unwrap().listen_port
     );
     let workers = server::GLOBAL_CONFIG.read().unwrap().workers as usize;
 

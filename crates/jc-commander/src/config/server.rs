@@ -243,3 +243,9 @@ pub static CONFIG_FILE_HANDLE: Lazy<Mutex<File>> = Lazy::new(|| {
 });
 
 pub static GLOBAL_CONFIG: Lazy<RwLock<AllConfigs>> = Lazy::new(|| RwLock::new(AllConfigs::new()));
+
+impl Default for AllConfigs {
+    fn default() -> Self {
+        Self::new()
+    }
+}

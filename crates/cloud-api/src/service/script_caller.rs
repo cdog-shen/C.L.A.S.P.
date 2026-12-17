@@ -18,12 +18,12 @@ pub async fn run<'a>(
     pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
 ) -> Result<MailManOk<'a, Value>, MailManErr<'a, String>> {
     let name_list = api_name.split("_").collect::<Vec<&str>>();
-    let script_path = GLOBAL_CONFIG.read().unwrap().script_dir.clone()
-        + "/"
-        + &name_list[0..name_list.len() - 1].join("/")
-        + "/"
-        + &api_name
-        + ".py";
+    let script_path = format!(
+        "{}/{}/{}.py",
+        GLOBAL_CONFIG.read().unwrap().script_dir,
+        name_list[0..name_list.len() - 1].join("/"),
+        api_name
+    );
     let mut filter = serde_json::Map::new();
     filter.insert("nick_name".to_string(), serde_json::json!(cloud_user));
 
