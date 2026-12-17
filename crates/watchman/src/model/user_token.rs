@@ -1,4 +1,4 @@
-use chrono::Local;
+use chrono::{DateTime, Local, Utc};
 use diesel::{
     Insertable, PgConnection, Queryable, Selectable, prelude::*, result::Error::NotFound,
 };
@@ -19,6 +19,15 @@ static EXP_CONST: i64 = 60 * 60 * 24 * 7; // in seconds Week
 // Error status const code
 static NOT_FOUND_CODE: u8 = 1;
 static UNKNOW_ERROR_CODE: u8 = 0;
+
+fn local_exp_time(exp: i64) -> Result<chrono::NaiveDateTime, (u8, String)> {
+    DateTime::from_timestamp(exp, 0)
+        .map(|value| value.with_timezone(&Local).naive_local())
+        .ok_or((
+            UNKNOW_ERROR_CODE,
+            format!("expiration timestamp out of range: {exp}"),
+        ))
+}
 
 /// The structure of the token stored in the database.
 ///
@@ -55,7 +64,7 @@ impl TokenModel {
             Ok(token_line) => Ok(token_line),
             Err(NotFound) => Err((
                 NOT_FOUND_CODE,
-                format!("can NOT find {}'s token.", &user_token.user),
+                format!("can NOT find {}'s token.", user_token.user),
             )),
             Err(e) => Err((UNKNOW_ERROR_CODE, format!("Unknow error {e}"))),
         }
@@ -87,33 +96,33 @@ impl TokenModel {
 // update implement
 impl TokenModel {
     /// crate a token data in DB
-    #[allow(deprecated)]
     pub fn new_token(
         user_token: &UserToken,
         conn: &mut PgConnection,
     ) -> Result<String, (u8, String)> {
+        let expiry_time = local_exp_time(user_token.exp)?;
         match diesel::insert_into(token_table)
             .values(TokenModel {
                 tokenid: user_token.uuid.clone(),
                 username: user_token.user.clone(),
-                exp_time: chrono::NaiveDateTime::from_timestamp(user_token.exp, 0),
+                exp_time: expiry_time,
             })
             .execute(conn)
         {
             Ok(num_of_change) => Ok(format!(
                 "{}'s token updated. line: {}",
-                &user_token.user, num_of_change
+                user_token.user, num_of_change
             )),
             Err(err) => Err((UNKNOW_ERROR_CODE, err.to_string())),
         }
     }
 
     /// update a token in DB
-    #[allow(deprecated)]
     pub fn update_token(
         user_token: &UserToken,
         conn: &mut PgConnection,
     ) -> Result<String, (u8, String)> {
+        let expiry_time = local_exp_time(user_token.exp)?;
         let target = token_table.filter(username.eq(&user_token.user));
 
         let _: Result<i64, (u8, String)> = match target.count().get_result(conn) {
@@ -122,7 +131,7 @@ impl TokenModel {
                 _ => {
                     return Err((
                         NOT_FOUND_CODE,
-                        format!("can NOT find specific token for {}.", &user_token.user),
+                        format!("can NOT find specific token for {}.", user_token.user),
                     ));
                 }
             },
@@ -132,13 +141,13 @@ impl TokenModel {
         match diesel::update(target)
             .set((
                 tokenid.eq(user_token.uuid.to_string()),
-                exp_time.eq(chrono::NaiveDateTime::from_timestamp(user_token.exp, 0)),
+                exp_time.eq(expiry_time),
             ))
             .execute(conn)
         {
             Ok(num_of_eff) => Ok(format!(
                 "{}'s token update. lines: {}",
-                &user_token.user, num_of_eff
+                user_token.user, num_of_eff
             )),
             Err(err) => Err((UNKNOW_ERROR_CODE, err.to_string())),
         }
@@ -169,23 +178,21 @@ pub struct UserToken {
 
 impl UserToken {
     /// generate a token claim object
-    #[allow(deprecated)]
     pub fn new(login_user: &str) -> UserToken {
         UserToken {
             user: login_user.to_owned(),
             uuid: Uuid::new_v4().to_string(),
-            exp: Local::now().naive_local().timestamp() + EXP_CONST,
+            exp: Utc::now().timestamp() + EXP_CONST,
         }
     }
 
     /// map a UserToken object to a TokenModel object
-    #[allow(deprecated)]
-    pub fn map_to_tm(self) -> TokenModel {
-        TokenModel {
+    pub fn map_to_tm(self) -> Result<TokenModel, (u8, String)> {
+        Ok(TokenModel {
             tokenid: self.uuid,
             username: self.user,
-            exp_time: chrono::NaiveDateTime::from_timestamp(self.exp, 0),
-        }
+            exp_time: local_exp_time(self.exp)?,
+        })
     }
 
     /// encode a token claim object as JWT string
@@ -214,7 +221,7 @@ impl UserToken {
         ) {
             Ok(token_obj) => {
                 log_debug!("{:?}", token_obj);
-                Ok(token_obj.claims.map_to_tm())
+                token_obj.claims.map_to_tm()
             }
             Err(err) => Err((UNKNOW_ERROR_CODE, err.to_string())),
         }
