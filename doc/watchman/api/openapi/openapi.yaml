@@ -2,8 +2,10 @@ openapi: "3.0.3"
 info:
   title: Watchman API
   description: >
-    IAM 身份认证与权限管理系统，作为所有子系统的统一入口。
-    提供用户管理(JWT认证)、角色组管理、服务管理、权限控制、子系统调度和 Webhook 功能。
+    IAM 身份认证与权限管理系统。提供用户管理、用户组、子系统级权限、子系统调度和 Webhook 功能。
+    JSONB 输入使用 arbitrary_precision 避免 f64 精度丢失；PostgreSQL jsonb numeric 最多支持
+    131072 位整数数字和 16383 位小数数字，会规范化指数形式及末尾零，不接受 NaN 或正负无穷。
+    超出数据库 numeric 范围的写入会返回错误。
   version: "0.1.0"
 servers:
   - url: http://localhost:8000/api
@@ -166,9 +168,17 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: full_name
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: 用户列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
     post:
       summary: 注册新用户
       description: auth_source 默认为 db；DB 用户必须有非空 passwd，LDAP 用户省略 passwd 或传空字符串。
@@ -185,6 +195,8 @@ paths:
               properties:
                 username:
                   type: string
+                  minLength: 1
+                  description: 去除首尾空白后不能为空，且必须唯一
                 passwd:
                   type: string
                   description: DB 必填且非空；LDAP 不保存本地密码
@@ -195,12 +207,28 @@ paths:
                 full_name:
                   type: string
                 contact:
-                  type: object
+                  description: 任意 JSON 值；数字按 arbitrary_precision 解析并受 PostgreSQL jsonb numeric 范围约束
                 is_enable:
                   type: boolean
       responses:
         "200":
           description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManOk"
+        "400":
+          description: 用户名为空、字段类型错误、密码与认证来源不匹配，或用户名已存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManErr"
+        "500":
+          description: 数据库写入失败，包括 JSONB numeric 超出 PostgreSQL 支持范围
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManErr"
     patch:
       summary: 更新用户信息
       operationId: userUpdate
@@ -216,6 +244,13 @@ paths:
               properties:
                 id:
                   type: integer
+                  format: int32
+                  minimum: -2147483648
+                  maximum: 2147483647
+                username:
+                  type: string
+                  minLength: 1
+                  description: 可选；去除首尾空白后不能为空，且必须唯一
                 passwd:
                   type: string
                   description: 切换到 ldap 时清空；切换到 db 时必须提供新的非空密码
@@ -225,14 +260,28 @@ paths:
                 full_name:
                   type: string
                 contact:
-                  type: object
+                  description: 任意 JSON 值；数字按 arbitrary_precision 解析并受 PostgreSQL jsonb numeric 范围约束
                 is_enable:
                   type: boolean
       responses:
         "200":
           description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManOk"
         "400":
-          description: 认证来源或密码组合不合法
+          description: ID/字段类型错误、用户不存在、用户名已存在，或认证来源与密码组合不合法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManErr"
+        "500":
+          description: 数据库写入失败，包括 JSONB numeric 超出 PostgreSQL 支持范围
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailManErr"
 
   # ====== Group (Role) Management ======
   /group:
@@ -680,3 +729,39 @@ components:
           type: string
         level:
           type: integer
+    UserOutput:
+      type: object
+      required: [id, username, is_enable, full_name, contact, last_login, update_time, auth_source]
+      properties:
+        id:
+          type: integer
+          format: int32
+        username:
+          type: string
+        is_enable:
+          type: boolean
+        full_name:
+          type: string
+        contact:
+          description: 任意 JSON 值
+        last_login:
+          type: string
+          format: date-time
+        update_time:
+          type: string
+          format: date-time
+        auth_source:
+          type: string
+          enum: [db, ldap]
+    UserListResponse:
+      type: object
+      required: [code, key, data]
+      properties:
+        code:
+          type: integer
+        key:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserOutput"

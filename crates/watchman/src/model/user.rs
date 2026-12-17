@@ -1,5 +1,8 @@
 use chrono::{self, Local};
-use diesel::{prelude::*, result::Error::NotFound};
+use diesel::{
+    prelude::*,
+    result::{DatabaseErrorKind, Error::NotFound},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -69,33 +72,53 @@ impl UserOutputStream {
 
 impl UserInputStream {
     pub fn from_map(map: Map<String, Value>) -> Result<Self, String> {
+        let user_id = match map.get("id") {
+            None => None,
+            Some(value) => {
+                let value = value
+                    .as_i64()
+                    .ok_or("`id` field MUST be an integer in i32 range".to_string())?;
+                Some(
+                    i32::try_from(value)
+                        .map_err(|_| "`id` field MUST be in i32 range".to_string())?,
+                )
+            }
+        };
+        let user_name = optional_string(&map, "username")?;
+        if user_name
+            .as_deref()
+            .is_some_and(|name| name.trim().is_empty())
+        {
+            return Err("`username` field MUST NOT be empty".to_string());
+        }
+
         Ok(UserInputStream {
-            id: map.get("id").and_then(|v| v.as_i64().map(|i| i as i32)),
-
-            username: map
-                .get("username")
-                .and_then(|v| v.as_str().map(|s| s.to_string())),
-
-            passwd: map
-                .get("passwd")
-                .and_then(|v| v.as_str().map(|s| s.to_string())),
-
-            is_enable: map.get("is_enable").and_then(|v| v.as_bool()),
-
-            full_name: map
-                .get("full_name")
-                .and_then(|v| v.as_str().map(|s| s.to_string())),
-
+            id: user_id,
+            username: user_name,
+            passwd: optional_string(&map, "passwd")?,
+            is_enable: optional_bool(&map, "is_enable")?,
+            full_name: optional_string(&map, "full_name")?,
             contact: map.get("contact").cloned(),
-
             last_login: None,
-
-            auth_source: map
-                .get("auth_source")
-                .and_then(|v| v.as_str().map(|s| s.to_string())),
-
+            auth_source: optional_string(&map, "auth_source")?,
             update_time: Some(Local::now().naive_local()),
         })
+    }
+}
+
+fn optional_string(map: &Map<String, Value>, key: &str) -> Result<Option<String>, String> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::String(value)) => Ok(Some(value.clone())),
+        Some(_) => Err(format!("`{key}` field MUST be string")),
+    }
+}
+
+fn optional_bool(map: &Map<String, Value>, key: &str) -> Result<Option<bool>, String> {
+    match map.get(key) {
+        None => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(_) => Err(format!("`{key}` field MUST be boolean")),
     }
 }
 
@@ -223,6 +246,12 @@ impl UserModel {
             .execute(conn)
         {
             Ok(num_of_change) => Ok(format!("User {user_name} created. line: {num_of_change}")),
+            Err(diesel::result::Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)) => {
+                Err((
+                    BAD_REQUEST_CODE,
+                    format!("Username already exists: {user_name}"),
+                ))
+            }
             Err(err) => Err((UNKNOW_ERROR_CODE, err.to_string())),
         }
     }
@@ -244,6 +273,9 @@ impl UserModel {
                 0 => Err((BAD_REQUEST_CODE, format!("id: {user_id} not found"))),
                 _ => Ok(num_of_eff),
             },
+            Err(diesel::result::Error::DatabaseError(DatabaseErrorKind::UniqueViolation, _)) => {
+                Err((BAD_REQUEST_CODE, "Username already exists".to_string()))
+            }
             Err(e) => Err((UNKNOW_ERROR_CODE, e.to_string())),
         }
     }

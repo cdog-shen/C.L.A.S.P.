@@ -1,6 +1,6 @@
 ### vars
 @baseurl = http://localhost:8000/api/user
-@token = bearer xxx
+@token = Bearer xxx
 
 
 ### all user
@@ -41,9 +41,12 @@ Content-Type: application/json
 
 {
     "id": 3,
+    "username": "renamed-user",
     "is_enable": false,
     "contact": {
-        "email": "xxxx@xxxx.xxx"
+        "email": "xxxx@xxxx.xxx",
+        "employee_id": 123456789012345678901234567890,
+        "score": 1.2300
     }
 }
 
