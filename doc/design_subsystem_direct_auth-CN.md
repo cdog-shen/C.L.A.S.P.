@@ -1,8 +1,9 @@
 # 子系统直连 + 回源鉴权改造方案
 
-> 状态：已实施（2026-08-28；2026-12-17 完成子系统级权限、RESTful 方法与 service 中间层移除，旧转发链路待下线）
+> 状态：已实施（2026-08-28；2026-12-17 完成子系统级权限、RESTful 方法与 service 中间层移除；2026-12-18 完成 Watchman 管理面独立授权，旧转发链路待下线）
 > 决策记录：不做权限缓存，每次请求由子系统向 watchman 回源鉴权；
-> `access_table.subsys_id` 直接关联 `subsystem_table.id`，path 不参与子系统授权
+> `access_table.subsys_id` 直接关联 `subsystem_table.id`，path 不参与子系统授权；
+> Watchman 管理 API 使用本地独立授权，不把自身注册为子系统
 
 ## 1. 背景与目标
 
@@ -37,16 +38,17 @@
                 (share-lib 鉴权中间件)                     (复用现有鉴权逻辑)
 ```
 
-## 3. watchman 侧：`POST /api/auth/verify`（v4，2026-12-17 直接关联子系统 ID）
+## 3. watchman 侧：`POST /api/auth/verify`（v5，2026-12-18 管理面独立授权）
 
 > 子系统**原样转发用户 JWT** 作为 Authorization header，watchman 由 JwtAuth 验签；
 > handler 校验子系统 name+uuid，并直接用子系统 ID 与请求 method 做权限判定。
+> Watchman 管理 API 使用独立的本地授权，不经过 `/auth/verify` 或子系统权限链。
 
 ### 接口定义
 
 - 请求方身份：子系统将**用户的 JWT** 原样放入 `Authorization: Bearer <jwt>` header
   转发；端点挂在 `/api` scope 内，由 `JwtAuth` 中间件完成用户身份验证
-  （uid 注入 extensions）；`/api/auth/verify` 加入 `permit_bypass`，端点自身不做 path 授权
+  （uid 注入 extensions）；该端点不挂载权限中间件，无需 `permit_bypass`
 - 请求体：
 
 ```json
@@ -69,16 +71,22 @@
 ### 实现要点
 
 - `authenticate` 负责 token 认证；`authenticate_subsys` 负责 name+uuid 匹配；`verify`
-  直接使用 `subsys.id` 做子系统级授权。Watchman 自身 API 使用迁移创建的内置
-  `watchman` 子系统；旧代理仅从 `/api/subsystem_call/{name}` 提取目标子系统名称，
-  不再做 path → service 匹配。三条链路共用用户组与 method 判定逻辑。
-- **权限粒度**：一条 `access_table` 记录通过 `subsys_id` 表示某用户组对某子系统的权限。
+  直接使用 `subsys.id` 做子系统级授权。
+- **Watchman 管理面**：`/api` scope 统一由 `JwtAuth` 验证本地用户 token；用户、用户组、
+  权限、子系统、reload 与 webhook 管理资源另外挂载 `WatchmanPermissionCheck`，仅允许
+  启用的 `admin` 用户组成员。该链路只查询用户、token 与用户组表，不查询
+  `subsystem_table` 或 `access_table`，禁用或删除任何子系统都不会阻断管理 API。
+- **旧代理**：仅从 `/api/subsystem_call/{name}` 提取目标子系统名称并挂载
+  `PermissionCheck`，不再做 path → service 匹配，也不再回退到 `watchman` 资源。
+- **子系统权限粒度**：一条 `access_table` 记录通过 `subsys_id` 表示某用户组对某子系统的权限。
   用户属于多个组时取最高权限；2=读写，1=只读（仅 GET），0=无权限。
   POST/PUT/PATCH/DELETE 均要求读写权限。OPTIONS 仅用于 CORS 预检。
 - `service_table`、`service_point` 与 `relate_service_id` 已移除，不再创建中间 service。
-- migration 优先保留原子系统绑定，再按名称与旧代理路径匹配；Watchman 管理 API 权限
-  归入内置 `watchman` 子系统；无法匹配的旧权限保留为停用的 `legacy_service_*` 占位子系统，
-  由运维后续调整。down migration 可恢复旧表结构，但旧 service ID 与 path 粒度不保证原样恢复。
+- 2026-12-17 migration 优先保留原子系统绑定，再按名称与旧代理路径匹配；无法匹配的
+  旧权限保留为停用的 `legacy_service_*` 占位子系统，由运维后续调整。2026-12-18
+  后续 migration 清理此前创建的内置 `watchman` 子系统及其权限记录；down migration
+  可恢复内置记录与 admin 管理权限，更早的 down migration 可恢复旧表结构，但旧 service ID
+  与 path 粒度不保证原样恢复。
 - 子系统读接口使用 GET，更新使用 PATCH，删除使用 DELETE；创建与有副作用的动作使用 POST。
 
 ### 配套：子系统注册辅助端点
@@ -113,7 +121,7 @@ http_client 全局超时连接 3s/整体 5s，超时按 503 处理。
 |---|---|---|
 | cmdb / cloud-api / jc-commander / yell | uuid 校验中间件已挂载 | 换 share-lib 中间件 |
 | file-agent | 中间件被注释（无鉴权） | 借机启用 share-lib 中间件 |
-| watchman | JwtAuth + PermissionCheck | 不动（它是鉴权源） |
+| watchman | JwtAuth + WatchmanPermissionCheck / PermissionCheck | 管理面使用本地 admin 组；旧代理按目标子系统授权 |
 
 ## 5. 服务发现（用户如何拿到子系统 URL）
 
@@ -192,12 +200,13 @@ cargo build -p cmdb-sqlx-dyn --features individual     # SQLx 独立模式：无
 
 - **verify 路由的当前挂法（后续修订）**：`/api/auth/verify` 现在注册在 `/api` scope
   内的 `/auth` 子 scope 中（见 `crates/watchman/src/config/app.rs`）。scope 级 `JwtAuth`
-  验证用户 Bearer JWT 并注入 uid；`PermissionCheck` 通过 `permit_bypass` 跳过端点自身的
-  权限判定，再由 handler 校验子系统 name/uuid，并按子系统 ID 与 body 中的 method 鉴权。
-  早期“独立挂在 `/api` scope 之前、自带 uuid 调用方认证”的实施记录已被此方案取代。
-- **auth_service 拆分粒度**：`authenticate` 负责 token 认证；`authorize` 用于 Watchman
-  自身与旧代理的子系统授权；`verify` 直接使用子系统 ID。用户组权限查询和 method
-  判定由共用 helper 完成，子系统中间件不再重复推导读写权限。
+  验证用户 Bearer JWT 并注入 uid；该端点不挂载权限中间件，由 handler 校验子系统
+  name/uuid，并按子系统 ID 与 body 中的 method 鉴权。早期“独立挂在 `/api` scope 之前、
+  自带 uuid 调用方认证”的实施记录已被此方案取代。
+- **auth_service 拆分粒度**：`authenticate` 负责 token 认证；`authorize_watchman`
+  负责本地 admin 组授权；`authorize_proxy` 负责旧代理的目标子系统授权；`verify`
+  直接使用子系统 ID。子系统用户组权限查询和 method 判定由共用 helper 完成，
+  子系统中间件不再重复推导读写权限。
 - **http_client 增强**：为回源调用新增全局超时（连接 3s / 整体 5s，防对端挂起拖垮
   线程）与 `post_json_with_status`（返回 `(状态码, 响应体)`）；ureq 的"非 2xx 转 Error"
   已关闭（`http_status_as_error(false)`），状态码改由中间件分流：回源 401/403 原样映射，

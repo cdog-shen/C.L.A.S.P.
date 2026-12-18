@@ -22,11 +22,6 @@ authenticate_bypass = [
 permit_bypass = [
     "/api/hey",
     "/webhook",
-    "/api/auth/me",
-    "/api/auth/login",
-    "/api/auth/signup",
-    # 回源鉴权端点自身跳过权限判定（JWT 仍须验）：按子系统 ID 与 body 里的 method 判定
-    "/api/auth/verify",
     "/api/subsystem_control/all_subsystem",
     "/api/subsystem_control/update_subsystem",
 ]

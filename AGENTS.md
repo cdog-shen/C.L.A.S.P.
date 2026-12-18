@@ -9,7 +9,7 @@ C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）是一个 Rus
 登录按用户 `auth_source` 支持 DB 与 LDAP；LDAP 只负责验密，本地用户、JWT 与 RBAC 语义不变。
 调用模型双链路并存（过渡期，设计见 `doc/design_subsystem_direct_auth-CN.md`）：
 用户持 JWT **直连子系统**，子系统向 watchman `POST /api/auth/verify` **回源鉴权**后本地执行；
-直连授权按 `access_table.subsys_id = subsystem_table.id` 与请求 Method 判定，service 中间层已移除；Watchman 自身 API 使用内置 watchman 子系统，旧代理按目标子系统授权；
+直连授权按 `access_table.subsys_id = subsystem_table.id` 与请求 Method 判定，service 中间层已移除；Watchman 管理 API 使用本地 JWT + 启用 `admin` 用户组的独立授权，不依赖子系统记录，旧代理按目标子系统授权；
 旧的 `POST /api/subsystem_call/{subsystem_name}` 中枢转发链路在调用方迁移完成前保留，最终下线。
 子系统读/更新/删除接口分别使用 GET/PATCH/DELETE，创建和有副作用的动作使用 POST。
 公共能力收敛在 `share-lib`（配置读取、日志、MailMan 消息结构、web 错误响应映射、统一鉴权中间件）。
@@ -123,7 +123,7 @@ npm --prefix web run build
 2. **公共代码优先进 share-lib**，禁止跨 crate 复制粘贴。历史教训：`err_mapping.rs`
    曾在 6 个 crate 逐字节重复，已收敛；鉴权中间件已收敛——子系统鉴权的唯一来源是
    `crates/share-lib/src/middleware/user_auth.rs`（各子系统本地 `auth_middleware.rs` 已删除；
-   watchman 是鉴权源，保留本地 `JwtAuth`/`PermissionCheck`）；
+   watchman 是鉴权源，保留本地 `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck`）；
    `config/server.rs` 各 crate 已分化（依赖自身 model），暂不抽取，改动时逐 crate 同步评估。
 3. **新增 crate 必须完成全部登记**：在 `crates/` 下创建 crate，加入根 `Cargo.toml` members，
    依赖走 workspace 继承，登记 `build/*.sh` 的 DIRS/BINS 与 `build/compose.yaml`

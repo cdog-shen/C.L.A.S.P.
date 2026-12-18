@@ -1,7 +1,7 @@
 //! 鉴权编排层
 //!
-//! 抽取 JwtAuth / PermissionCheck 中间件的鉴权判定逻辑，
-//! 供中间件与 `/api/auth/verify` 回源鉴权接口共用，保证两处语义一致。
+//! 抽取 JwtAuth / WatchmanPermissionCheck / PermissionCheck 的鉴权判定逻辑，
+//! 供中间件与 `/api/auth/verify` 回源鉴权接口共用。
 
 use actix_web::{http::Method, web};
 use diesel::{
@@ -173,8 +173,29 @@ async fn authorize_by_name(
     authorize_with_conn(uid, subsys.id, method, &mut conn).await
 }
 
-/// Watchman 自身 API 使用内置 watchman 子系统，旧代理使用路径中的目标子系统。
-pub async fn authorize(
+/// Watchman 管理 API 的本地授权：仅启用的 admin 用户组成员可访问。
+pub async fn authorize_watchman(
+    uid: i32,
+    pool: &web::Data<Pool<ConnectionManager<PgConnection>>>,
+) -> Result<(), MailManErr<'static, String>> {
+    let mut conn = pool.get().map_err(db_pool_error)?;
+    let groups = GroupModel::get_groups_by_uid(uid, &mut conn)
+        .map_err(|msg| MailManErr::new(500, "Internal Server Error", Some(msg.1), 1))?;
+
+    if groups.iter().any(|group| group.group_name == "admin") {
+        return Ok(());
+    }
+
+    Err(MailManErr::new(
+        403,
+        "Forbidden",
+        Some("User is not a member of the admin group".to_string()),
+        1,
+    ))
+}
+
+/// 旧代理仅使用路径中的目标子系统授权。
+pub async fn authorize_proxy(
     uid: i32,
     path: &str,
     method: &Method,
@@ -184,7 +205,14 @@ pub async fn authorize(
         .strip_prefix("/api/subsystem_call/")
         .and_then(|rest| rest.split('/').next())
         .filter(|name| !name.is_empty())
-        .unwrap_or("watchman");
+        .ok_or_else(|| {
+            MailManErr::new(
+                400,
+                "Bad Request",
+                Some("Missing subsystem name in proxy path".to_string()),
+                1,
+            )
+        })?;
     authorize_by_name(uid, subsys_name, method, pool).await
 }
 

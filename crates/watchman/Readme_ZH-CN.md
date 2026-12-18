@@ -78,7 +78,9 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 | /logout  |   `POST`   | 注销                 |                                                       |
 | /verify  |   `POST`   | 子系统回源鉴权       | Bearer 携带用户 JWT; body 含子系统 name/uuid 与 method，直接按子系统 ID 授权 |
 
-权限记录直接关联 `access_table.subsys_id = subsystem_table.id`：1 表示只读（GET），2 表示读写。Watchman 管理 API 使用迁移中创建的内置 `watchman` 子系统；旧代理按目标子系统授权。service 中间层已移除。
+Watchman 管理 API 使用独立的 `WatchmanPermissionCheck`：通过本地 JWT 认证后，还要求用户属于启用的 `admin` 用户组，不查询 `subsystem_table`，因此子系统的禁用或删除不会影响 Watchman 自身。`/auth/login`、`/auth/me/{id}` 与 `/auth/verify` 不经过该管理授权中间件；`/auth/logout` 沿用本地管理授权。
+
+子系统权限记录直接关联 `access_table.subsys_id = subsystem_table.id`：1 表示只读（GET），2 表示读写。直连子系统由 `/auth/verify` 按子系统 ID 授权，旧代理按目标子系统授权。service 中间层已移除。
 
 ### /user
 
@@ -209,11 +211,6 @@ authenticate_bypass = [
 permit_bypass = [
     "/api/hey",
     "/webhook",
-    "/api/auth/me",
-    "/api/auth/login",
-    "/api/auth/signup",
-    # 回源鉴权端点自身跳过权限判定（JWT 仍须验）：按子系统 ID 与 body 里的 method 判定
-    "/api/auth/verify",
     "/api/subsystem_control/all_subsystem",
     "/api/subsystem_control/update_subsystem",
 ]

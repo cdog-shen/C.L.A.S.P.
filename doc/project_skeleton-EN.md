@@ -54,7 +54,7 @@ Routes are mounted uniformly via `.configure(config::app::config_services)` (see
 ### The Three Files of config/
 
 - `config/mod.rs`: only `pub mod app; pub mod server;`.
-- `config/app.rs`: registers all routes in one place; the entry point signature is fixed as `pub fn config_services(cfg: &mut web::ServiceConfig)`. All resources live under `web::scope("/api")`; resources requiring authentication chain `.wrap(JwtAuth).wrap(PermissionCheck)`. See `crates/watchman/src/config/app.rs:8`.
+- `config/app.rs`: registers all routes in one place; the entry point signature is fixed as `pub fn config_services(cfg: &mut web::ServiceConfig)`. All resources live under `web::scope("/api")`. Watchman wraps the scope with `JwtAuth`, management resources with `WatchmanPermissionCheck`, and the legacy proxy scope with `PermissionCheck`. See `crates/watchman/src/config/app.rs:8`.
 - `config/server.rs`: defines the `AllConfigs` struct, the `reload()` method, and the two once_cell statics `CONFIG_FILE_HANDLE` and `GLOBAL_CONFIG`:
 
 ```rust
@@ -107,7 +107,7 @@ The cleaning layer means the api handlers and their same-layer helper modules. T
 
 Auth middleware falls into two categories by crate role:
 
-- **watchman (the authentication source)**: its local `middleware/auth_middleware.rs` provides the two actix Transforms `JwtAuth` and `PermissionCheck`, applied on demand in `config/app.rs`. Token authentication, group-permission lookup, and method evaluation are shared with `service/auth_service.rs`. Permissions directly use `access_table.subsys_id = subsystem_table.id`. Watchman's own APIs use the built-in watchman subsystem and the legacy proxy authorizes against its target subsystem; the service intermediate layer has been removed.
+- **watchman (the authentication source)**: its local `middleware/auth_middleware.rs` provides `JwtAuth`, `WatchmanPermissionCheck`, and `PermissionCheck`, applied on demand in `config/app.rs`. Token authentication and authorization are shared with `service/auth_service.rs`. Watchman management APIs use local JWT authentication plus membership in the enabled `admin` group, without querying subsystem records. The legacy proxy authorizes against its target subsystem and method through `access_table.subsys_id = subsystem_table.id`; the service intermediate layer has been removed.
 - **Subsystem crates**: all use the share-lib `UserAuth` middleware (`crates/share-lib/src/middleware/user_auth.rs`); the local `auth_middleware.rs` files have been deleted. See the "Cross-Cutting Components" section below.
 
 ## The Non-DB Atomic Operations Layer
@@ -131,7 +131,7 @@ Components such as middleware and schedulers cut across the `api` → `service` 
   - **Config source**: share-lib does not hold any crate's `GLOBAL_CONFIG`; the caller injects a `UserAuthConfig` when constructing the middleware in `main.rs` (or in `config/app.rs` for yell) — `master_addr`/`master_port` (origin-auth address, reusing the same config keys as refresh_master; the fields are compiled out in individual mode), the local `subsys_uuid`, and the `authenticate_bypass` whitelist (any path-prefix match passes, as do OPTIONS preflights);
   - **Bearer/uuid dual branch** (by `Authorization` header scheme, case-insensitive): `Bearer <jwt>` is the new direct-connection path — origin authentication via `POST /api/auth/verify` on watchman (carrying the local uuid as caller credential); upstream 401/403 are mapped through as-is, network failures/timeouts and any other non-2xx become 503, and on success the `uid` (i32) is written into the request extensions before passing through. `uuid <subsys_uuid>` is the legacy watchman-forwarded path — it is compared against the local config and passed (kept for the transition; delete this branch when the legacy link is retired);
   - **`individual` conditional compilation**: with feature `individual` enabled, the origin-auth (Bearer) branch is compiled out and only the uuid-comparison branch remains, so a subsystem can run standalone without watchman; without `individual` and without feature `http`, compilation is rejected outright via `compile_error!`;
-  - watchman is the authentication source and keeps its local `JwtAuth`/`PermissionCheck` (which may call model directly for JWT parsing and permission queries); it does not adopt this middleware.
+  - watchman is the authentication source and keeps its local `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck` (which may call model directly for JWT parsing and permission queries); it does not adopt this middleware.
 - **Scheduler**: `jc-commander`'s `util/scheduler.rs` (a timing-wheel scheduler) is positioned as a standalone scheduler component that belongs to none of the three layers. It stays in `util/` rather than `infra/` precisely because it is a cross-cutting component, not an atomic operation. Its constraints match the orchestration layer's: DB calls must go through `model/`, and MQ calls must go through the `share_lib::infrastructure::mq_client` atomic module — inlining diesel or lapin code inside the scheduler is forbidden.
 - **Other crate-specific cross-cutting components** (e.g. file-agent's SegQueue in-memory queue) follow the same principle: all IO goes through the atomic layer (model or share-lib infrastructure) and must not be inlined inside the component.
 

@@ -169,4 +169,4 @@ use share_lib::err_mapping::MailManErrResponser;
 - 各子系统 crate 的本地 `middleware/auth_middleware.rs` 已删除，鉴权失败（401/403/503）
   的短路返回统一由 share-lib `middleware/user_auth.rs` 产生——body 为 `MailManErr`
   序列化 JSON，code → HTTP 状态码的映射在中间件内部自带（不经过
-  `MailManErrResponser`）。仅 watchman 保留本地 `JwtAuth`/`PermissionCheck`。
+  `MailManErrResponser`）。仅 watchman 保留本地 `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck`。

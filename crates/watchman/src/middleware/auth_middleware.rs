@@ -144,7 +144,7 @@ where
             };
 
             // 把身份塞进 extensions，下游按需读取：
-            // PermissionCheck 取 uid（i32），/api/auth/verify 的 handler 取完整 AuthIdentity
+            // 授权中间件取 uid（i32），/api/auth/verify 的 handler 取完整 AuthIdentity
             req.extensions_mut().insert(identity.uid);
             req.extensions_mut().insert(identity);
 
@@ -153,7 +153,35 @@ where
     }
 }
 
-// ---------- PermissionCheck ----------
+// ---------- Permission policies ----------
+#[derive(Clone, Copy)]
+enum PermissionTarget {
+    Watchman,
+    Subsystem,
+}
+
+pub struct WatchmanPermissionCheck;
+
+impl<S, B> Transform<S, ServiceRequest> for WatchmanPermissionCheck
+where
+    S: Service<ServiceRequest, Response = ServiceResponse<B>, Error = Error> + 'static,
+    S::Future: 'static,
+    B: 'static,
+{
+    type Response = ServiceResponse<EitherBody<B>>;
+    type Error = Error;
+    type InitError = ();
+    type Transform = PermissionCheckMiddleware<S>;
+    type Future = Ready<Result<Self::Transform, Self::InitError>>;
+
+    fn new_transform(&self, service: S) -> Self::Future {
+        ok(PermissionCheckMiddleware {
+            service: Rc::new(service),
+            target: PermissionTarget::Watchman,
+        })
+    }
+}
+
 pub struct PermissionCheck;
 
 impl<S, B> Transform<S, ServiceRequest> for PermissionCheck
@@ -171,12 +199,14 @@ where
     fn new_transform(&self, service: S) -> Self::Future {
         ok(PermissionCheckMiddleware {
             service: Rc::new(service),
+            target: PermissionTarget::Subsystem,
         })
     }
 }
 
 pub struct PermissionCheckMiddleware<S> {
     service: Rc<S>,
+    target: PermissionTarget,
 }
 
 impl<S, B> Service<ServiceRequest> for PermissionCheckMiddleware<S>
@@ -193,6 +223,7 @@ where
 
     fn call(&self, req: ServiceRequest) -> Self::Future {
         let svc = self.service.clone();
+        let target = self.target;
 
         // 白名单
         let bypass = GLOBAL_CONFIG
@@ -246,8 +277,15 @@ where
         let path = req.uri().path().to_string();
 
         Box::pin(async move {
-            // 调共用权限判定逻辑
-            match auth_service::authorize(uid, &path, &method, &pool).await {
+            let auth_res = match target {
+                PermissionTarget::Watchman => auth_service::authorize_watchman(uid, &pool).await,
+                PermissionTarget::Subsystem => {
+                    auth_service::authorize_proxy(uid, &path, &method, &pool)
+                        .await
+                        .map(|_| ())
+                }
+            };
+            match auth_res {
                 Ok(_) => svc.call(req).await.map(ServiceResponse::map_into_left_body),
                 Err(e) => Ok(mme_into_response(req, e)),
             }

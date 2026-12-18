@@ -81,7 +81,9 @@ All endpoints are prefixed with `/api`.
 | /logout  |      `POST`       | Logout                       |                                                               |
 | /verify  |      `POST`       | Origin auth for subsystems   | Bearer user JWT; body carries subsys name/uuid + method; authorization uses the subsystem ID directly |
 
-Permissions directly use `access_table.subsys_id = subsystem_table.id`: 1 grants read-only GET access and 2 grants read-write access. Watchman management APIs use the built-in `watchman` subsystem created by the migration; the legacy proxy authorizes against its target subsystem. The service intermediate layer has been removed.
+Watchman management APIs use the independent `WatchmanPermissionCheck`: after local JWT authentication, the user must belong to the enabled `admin` group. This path does not query `subsystem_table`, so disabling or deleting a subsystem cannot disable Watchman itself. `/auth/login`, `/auth/me/{id}`, and `/auth/verify` do not pass through this management authorization middleware; `/auth/logout` retains local management authorization.
+
+Subsystem permissions directly use `access_table.subsys_id = subsystem_table.id`: 1 grants read-only GET access and 2 grants read-write access. Direct subsystem calls are authorized by `/auth/verify` using the subsystem ID, while the legacy proxy authorizes against its target subsystem. The service intermediate layer has been removed.
 
 ### /user
 
@@ -215,12 +217,6 @@ authenticate_bypass = [
 permit_bypass = [
     "/api/hey",
     "/webhook",
-    "/api/auth/me",
-    "/api/auth/login",
-    "/api/auth/signup",
-    # /api/auth/verify skips the permission check itself (JWT still required):
-    # authorization uses the subsystem ID and the method in the request body
-    "/api/auth/verify",
     "/api/subsystem_control/all_subsystem",
     "/api/subsystem_control/update_subsystem",
 ]

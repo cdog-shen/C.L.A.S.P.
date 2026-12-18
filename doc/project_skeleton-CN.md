@@ -54,7 +54,7 @@ let pool = diesel::r2d2::Pool::builder()
 ### config/ 三个文件
 
 - `config/mod.rs`：只做 `pub mod app; pub mod server;`。
-- `config/app.rs`：集中注册全部路由，入口函数签名固定为 `pub fn config_services(cfg: &mut web::ServiceConfig)`。所有资源挂在 `web::scope("/api")` 下，需要鉴权的资源链式 `.wrap(JwtAuth).wrap(PermissionCheck)`。参考 `crates/watchman/src/config/app.rs:8`。
+- `config/app.rs`：集中注册全部路由，入口函数签名固定为 `pub fn config_services(cfg: &mut web::ServiceConfig)`。所有资源挂在 `web::scope("/api")` 下；Watchman 在 scope 统一 wrap `JwtAuth`，管理资源 wrap `WatchmanPermissionCheck`，旧代理 scope wrap `PermissionCheck`。参考 `crates/watchman/src/config/app.rs:8`。
 - `config/server.rs`：定义 `AllConfigs` 结构体、`reload()` 方法、`CONFIG_FILE_HANDLE` 与 `GLOBAL_CONFIG` 两个 once_cell 静态单例：
 
 ```rust
@@ -112,11 +112,11 @@ Diesel 表定义集中在 `model/schema.rs`（diesel CLI 生成），禁止手�
 
 鉴权中间件按 crate 角色分两类：
 
-- **watchman（鉴权源）**：本地 `middleware/auth_middleware.rs` 提供 `JwtAuth` 与
-  `PermissionCheck` 两个 actix Transform，在 `config/app.rs` 中按需 wrap；与
-  `service/auth_service.rs` 共用 token 认证、用户组权限与 method 判定。权限直接通过
-  `access_table.subsys_id = subsystem_table.id` 关联；Watchman 自身 API 使用内置 watchman
-  子系统，旧代理按目标子系统授权，service 中间层已移除。
+- **watchman（鉴权源）**：本地 `middleware/auth_middleware.rs` 提供 `JwtAuth`、
+  `WatchmanPermissionCheck` 与 `PermissionCheck`，在 `config/app.rs` 中按需 wrap；与
+  `service/auth_service.rs` 共用 token 认证和权限判定。Watchman 管理 API 使用本地 JWT +
+  启用 `admin` 用户组，不查询子系统记录；旧代理通过 `access_table.subsys_id =
+  subsystem_table.id` 按目标子系统与 method 授权，service 中间层已移除。
 - **子系统 crate**：统一使用 share-lib 的 `UserAuth` 中间件
   （`crates/share-lib/src/middleware/user_auth.rs`），本地 `auth_middleware.rs` 已全部删除，
   详见下文「横切组件」一节。
@@ -153,8 +153,8 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
   - **`individual` 条件编译**：feature `individual` 开启时回源（Bearer）分支编译期裁掉，
     仅保留 uuid 比对分支，子系统可脱离 watchman 独立运行；非 individual 且未开 `http`
     feature 时直接 `compile_error!` 拒绝编译；
-  - watchman 是鉴权源，保留本地 `JwtAuth`/`PermissionCheck`（允许直接调 model 做
-    JWT 解析与权限查询），不接入该中间件。
+  - watchman 是鉴权源，保留本地 `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck`
+    （允许直接调 model 做 JWT 解析与权限查询），不接入该中间件。
 - **调度器**：`jc-commander` 的 `util/scheduler.rs`（时间轮调度器）定位为独立的调度器组件，不属于三层中的任何一层。因其是横切组件而非原子操作，故保留在 `util/` 而非 `infra/`。其约束与编排层一致：DB 调用必须走 `model/`，MQ 调用必须走 `share_lib::infrastructure::mq_client` 原子模块，禁止在调度器内直接内联 diesel 或 lapin 代码。
 - **其余 crate 特有的横切组件**（如 file-agent 的 SegQueue 内存队列）参照同一原则：IO 一律走原子层（model 或 share-lib infrastructure），禁止在组件内内联实现。
 

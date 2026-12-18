@@ -188,4 +188,4 @@ code will be brought into line gradually:
   produced uniformly by share-lib `middleware/user_auth.rs` — the body is a serialized
   `MailManErr` JSON, and the code → HTTP status mapping lives inside the middleware
   (it does not go through `MailManErrResponser`). Only watchman keeps its
-  local `JwtAuth`/`PermissionCheck`.
+  local `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck`.
