@@ -174,7 +174,7 @@ pub async fn spawn(
         }
         return Err(error);
     }
-    let mut stream = timeout(
+    timeout(
         Duration::from_millis(config.executor_startup_timeout_ms),
         server.connect(),
     )
@@ -183,7 +183,7 @@ pub async fn spawn(
     .map_err(|error| error.to_string())?;
     let mut process = RunningExecutor {
         child,
-        stream,
+        stream: server,
         ready: ExecutorReadyParams {
             generation,
             interpreter: interpreter.to_owned(),
