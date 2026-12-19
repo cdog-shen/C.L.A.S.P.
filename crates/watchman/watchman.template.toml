@@ -11,20 +11,6 @@ allowed_methods = ["GET", "POST", "PATCH", "DELETE", "PUT", "OPTIONS"]
 allowed_headers = ["Content-Type", "Authorization"]
 secret_key_path = "key/jwt_secret.key"
 clear_log = "True"
-authenticate_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/auth/login",
-    "/api/auth/signup",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
-permit_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
 
 [db_config]
 db_str = "postgres://postgres:password@localhost:5432/watch_man"

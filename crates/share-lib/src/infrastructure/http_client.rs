@@ -128,6 +128,56 @@ pub fn put_json(
     handle_response(req.send_json(body), url, "Infrastructure: HTTP PUT")
 }
 
+/// PATCH 请求，body 为 JSON，返回响应体文本
+pub fn patch_json(
+    url: &str,
+    headers: &[(String, String)],
+    query: &[(String, String)],
+    body: &serde_json::Value,
+) -> Result<String, MailManErr<'static, String>> {
+    let mut req = HTTP_AGENT.patch(url);
+    for (key, value) in headers {
+        req = req.header(key, value);
+    }
+    for (key, value) in query {
+        req = req.query(key, value);
+    }
+    handle_response(req.send_json(body), url, "Infrastructure: HTTP PATCH")
+}
+
+/// DELETE 请求，body 为 JSON，返回响应体文本
+pub fn delete_json(
+    url: &str,
+    headers: &[(String, String)],
+    query: &[(String, String)],
+    body: &serde_json::Value,
+) -> Result<String, MailManErr<'static, String>> {
+    let mut uri_builder = HTTP_AGENT.get(url);
+    for (key, value) in query {
+        uri_builder = uri_builder.query(key, value);
+    }
+    let uri = uri_builder
+        .uri_ref()
+        .map(|uri| uri.to_string())
+        .unwrap_or_else(|| url.to_string());
+    let mut builder = ureq::http::Request::builder().method("DELETE").uri(uri);
+    for (key, value) in headers {
+        builder = builder.header(key, value);
+    }
+    let request = match builder.body(body.to_string()) {
+        Ok(request) => request,
+        Err(error) => {
+            return Err(MailManErr::new(
+                500,
+                "Infrastructure: HTTP DELETE",
+                Some(format!("构建 {url} 请求失败: {error}")),
+                1,
+            ));
+        }
+    };
+    handle_response(HTTP_AGENT.run(request), url, "Infrastructure: HTTP DELETE")
+}
+
 /// 核心函数：读取响应为结构化 `(HTTP 状态码, 响应体)`
 ///
 /// 仅网络层失败（连接失败、超时等）返回 `Err`；

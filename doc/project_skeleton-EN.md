@@ -116,7 +116,7 @@ Atomic operations invoked by the orchestration layer (`service/`) are owned by t
 
 - **DB atomic operations**: belong to each crate's `model/` (see the previous section) — one file per table, carrying diesel queries/updates.
 - **Non-DB atomic operations** (outbound HTTP, message queues, process spawning, etc.): consolidated in the `infrastructure` module of `share-lib` (`crates/share-lib/src/infrastructure/`); crates opt in per feature:
-  - `share_lib::infrastructure::http_client` — synchronous HTTP atomic operations based on ureq (`get` / `delete` / `post_json` / `put_json`), behind feature `http`;
+  - `share_lib::infrastructure::http_client` — synchronous HTTP atomic operations based on ureq (`get` / `delete` / `post_json` / `put_json` / `patch_json` / `delete_json`), behind feature `http`;
   - `share_lib::infrastructure::mq_client` — asynchronous MQ atomic operations based on lapin (`connect` / `declare_quorum_queue` / `publish_json`), behind feature `mq`; the consumer-side consume loop is business-specific and stays in each crate;
   - `share_lib::infrastructure::process_runner` — synchronous process execution based on std::process (`run` returns `ProcessOutput { stdout, stderr, exit_code }`), not feature-gated and always available.
 - **Crate-specific atomic operations**: if an atomic operation is used by only one crate with no prospect of reuse, it belongs to that crate's `infra/` module (e.g. the filesystem primitives in `crates/file-agent/src/infra/file_op.rs`, the JSON-RPC reporting in `crates/jc-worker/src/infra/report.rs`, and the MQ consume loop in `crates/jc-worker/src/infra/mq_consumer.rs`).
@@ -128,7 +128,7 @@ All atomic operations report errors through the MailMan system (`MailManErr::new
 Components such as middleware and schedulers cut across the `api` → `service` → `model` layers without belonging to any of them, but they must obey the same responsibility and IO-consolidation constraints:
 
 - **Auth middleware**: a cross-cutting layer outside the three layers; it must not carry business orchestration. Subsystem auth middleware has been consolidated into share-lib — the single source is `crates/share-lib/src/middleware/user_auth.rs` (`UserAuth`/`UserAuthConfig`, features `web` + `http`):
-  - **Config source**: share-lib does not hold any crate's `GLOBAL_CONFIG`; the caller injects a `UserAuthConfig` when constructing the middleware in `main.rs` (or in `config/app.rs` for yell) — `master_addr`/`master_port` (origin-auth address, reusing the same config keys as refresh_master; the fields are compiled out in individual mode), the local `subsys_uuid`, and the `authenticate_bypass` whitelist (any path-prefix match passes, as do OPTIONS preflights);
+  - **Config source and public routes**: share-lib does not hold any crate's `GLOBAL_CONFIG`; the caller injects a `UserAuthConfig` when constructing the middleware in `config/app.rs` — `master_addr`/`master_port` (origin-auth address, reusing the same config keys as refresh_master; the fields are compiled out in individual mode) and the local `subsys_uuid`. Public endpoints are registered outside the middleware, which only additionally passes OPTIONS preflights;
   - **Bearer/uuid dual branch** (by `Authorization` header scheme, case-insensitive): `Bearer <jwt>` is the new direct-connection path — origin authentication via `POST /api/auth/verify` on watchman (carrying the local uuid as caller credential); upstream 401/403 are mapped through as-is, network failures/timeouts and any other non-2xx become 503, and on success the `uid` (i32) is written into the request extensions before passing through. `uuid <subsys_uuid>` is the legacy watchman-forwarded path — it is compared against the local config and passed (kept for the transition; delete this branch when the legacy link is retired);
   - **`individual` conditional compilation**: with feature `individual` enabled, the origin-auth (Bearer) branch is compiled out and only the uuid-comparison branch remains, so a subsystem can run standalone without watchman; without `individual` and without feature `http`, compilation is rejected outright via `compile_error!`;
   - watchman is the authentication source and keeps its local `JwtAuth`/`WatchmanPermissionCheck`/`PermissionCheck` (which may call model directly for JWT parsing and permission queries); it does not adopt this middleware.
@@ -137,9 +137,9 @@ Components such as middleware and schedulers cut across the `api` → `service` 
 
 ## Fixed Components
 
-Every HTTP service crate must provide the following two endpoints:
+Every HTTP service crate must provide the following three endpoints:
 
-1. **Health check** `api/hey_hi_hello.rs`: `GET /api/hey` returns `"hi hello!"`.
+1. **Health check** `api/hey_hi_hello.rs`: `GET /api/hey` returns `"hi hello!"`; the public route is registered outside the auth middleware.
 
    ```rust
    // crates/watchman/src/api/hey_hi_hello.rs
@@ -148,7 +148,9 @@ Every HTTP service crate must provide the following two endpoints:
    }
    ```
 
-2. **Hot reload** `api/system_manage.rs`: `POST /api/reload` calls `GLOBAL_CONFIG.write().unwrap().reload()`; errors are converted into responses via `MailManErrResponser::mapping_from_mme`. See `crates/watchman/src/api/system_manage.rs`.
+2. **Version information** `api/version.rs`: `GET /api/version` publicly returns `MailManOk`, whose `data` contains `{version, type, mode}`. `version` uses the crate's own `env!("CARGO_PKG_VERSION")`, with `package.version` maintained independently in each HTTP service's `Cargo.toml`; `mode` is fixed at compile time to `normal` or `individual`.
+
+3. **Hot reload** `api/system_manage.rs`: `POST /api/reload` calls `GLOBAL_CONFIG.write().unwrap().reload()`; errors are converted into responses via `MailManErrResponser::mapping_from_mme`. See `crates/watchman/src/api/system_manage.rs`.
 
 ## Variants
 
@@ -173,7 +175,7 @@ When adding a crate, every item below must be completed — none may be skipped:
 - [ ] Register the service in `build/compose.yaml`, assign a port (existing range: 8000 watchman, 9001–9006 for cmdb-diesel-orm / cloud-api / jc-commander / file-agent / yell / cmdb-sqlx-dyn respectively), and configure a healthcheck;
 - [ ] Provide a `<name>.template.toml` config template;
 - [ ] Provide bilingual docs `README.md` and `Readme_ZH-CN.md`;
-- [ ] Copy the five-layer skeleton from section 2 (trim per the section 4 variants for crates without a database or HTTP), and implement the `/api/hey` and `/api/reload` fixed components.
+- [ ] Copy the five-layer skeleton from section 2 (trim per the section 4 variants for crates without a database or HTTP), implement the `/api/hey`, `/api/version`, and `/api/reload` fixed components, and maintain the HTTP service's initial `package.version` in its own `Cargo.toml`.
 
 ## Current Status and Exceptions
 
@@ -181,4 +183,4 @@ When adding a crate, every item below must be completed — none may be skipped:
 - `/api/hey` supports both GET and POST in watchman, cmdb-sqlx-dyn, and yell; the other HTTP crates register POST only. Cross-service callers should use POST for compatibility.
 - `yell` was historically left out of the build scripts and Compose deployment for a long time. The build scripts now include `yell`, `build/compose.yaml` registers the `yell` service, and the bilingual `README.md` / `Readme_ZH-CN.md` are in place — this historical omission is closed.
 - The local `middleware/auth_middleware.rs` files of all subsystem crates have been deleted in favor of the shared share-lib auth middleware (`crates/share-lib/src/middleware/user_auth.rs`); only `config/server.rs` still diverges per crate (it depends on each crate's own model/config), which is intentional non-shared code and is not moved into share-lib.
-- The `refresh_master` route is unified as `/api/manage/refresh_master` across crates (cloud-api / jc-commander migrated from `/api/refresh_master`); each crate's `authenticate_bypass` whitelist matches this route. This route and its sibling `register_help` (GET, auth-required, returns a pre-filled registration JSON) are cfg-gated out in `individual` mode.
+- The `refresh_master` route is unified as `/api/manage/refresh_master` across crates (cloud-api / jc-commander migrated from `/api/refresh_master`) and is registered publicly outside UserAuth; `register_help` (GET, auth-required, returns a pre-filled registration JSON) stays in the protected scope. Both routes are cfg-gated out in `individual` mode.

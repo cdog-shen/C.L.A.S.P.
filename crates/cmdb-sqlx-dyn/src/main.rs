@@ -7,7 +7,6 @@ use log::info;
 use sqlx::postgres::PgPoolOptions;
 
 use share_lib::data_structure::MailManOk;
-use share_lib::middleware::user_auth::{UserAuth, UserAuthConfig};
 use share_lib::{log_info, logger};
 
 use config::server;
@@ -95,19 +94,6 @@ async fn main() -> std::io::Result<()> {
             )
             .app_data(web::Data::new(pool.clone()))
             .wrap(actix_web::middleware::Logger::default())
-            .wrap(UserAuth::new({
-                let config = server::GLOBAL_CONFIG.read().unwrap();
-                UserAuthConfig {
-                    #[cfg(not(feature = "individual"))]
-                    master_addr: config.master_addr.clone(),
-                    #[cfg(not(feature = "individual"))]
-                    master_port: config.master_port,
-                    #[cfg(not(feature = "individual"))]
-                    subsys_name: config.register_name.clone(),
-                    subsys_uuid: config.subsys_uuid.clone(),
-                    authenticate_bypass: config.authenticate_bypass.clone(),
-                }
-            }))
             .wrap_fn(|req, srv| srv.call(req).map(|res| res))
             .configure(config::app::config_services)
     })

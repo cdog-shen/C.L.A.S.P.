@@ -16,7 +16,7 @@ use futures::future::{LocalBoxFuture, Ready, ok};
 
 use share_lib::data_structure::MailManErr;
 
-use crate::{server::GLOBAL_CONFIG, service::auth_service};
+use crate::service::auth_service;
 
 /// 把 MailManErr 按 code 映射为 HTTP 错误响应（中间件短路返回用）
 fn mme_into_response<B>(
@@ -75,14 +75,7 @@ where
     fn call(&self, req: ServiceRequest) -> Self::Future {
         let svc = self.service.clone();
 
-        // 白名单
-        let bypass = GLOBAL_CONFIG
-            .read()
-            .unwrap()
-            .authenticate_bypass
-            .iter()
-            .any(|p| req.path().starts_with(p));
-        if bypass || *req.method() == Method::OPTIONS {
+        if *req.method() == Method::OPTIONS {
             return Box::pin(async move {
                 svc.call(req).await.map(ServiceResponse::map_into_left_body)
             });
@@ -225,14 +218,7 @@ where
         let svc = self.service.clone();
         let target = self.target;
 
-        // 白名单
-        let bypass = GLOBAL_CONFIG
-            .read()
-            .unwrap()
-            .permit_bypass
-            .iter()
-            .any(|p| req.path().starts_with(p));
-        if bypass || *req.method() == Method::OPTIONS {
+        if *req.method() == Method::OPTIONS {
             return Box::pin(async move {
                 svc.call(req).await.map(ServiceResponse::map_into_left_body)
             });

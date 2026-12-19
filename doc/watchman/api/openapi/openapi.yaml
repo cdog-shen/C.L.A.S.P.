@@ -5,7 +5,8 @@ info:
     IAM 身份认证与权限管理系统。提供用户管理、用户组、子系统级权限、子系统调度和 Webhook 功能。
     JSONB 输入使用 arbitrary_precision 避免 f64 精度丢失；PostgreSQL jsonb numeric 最多支持
     131072 位整数数字和 16383 位小数数字，会规范化指数形式及末尾零，不接受 NaN 或正负无穷。
-    超出数据库 numeric 范围的写入会返回错误。
+    超出数据库 numeric 范围的写入会返回错误。JSON 解析失败的输入返回 400；合法 JSON 但数据库
+    numeric 溢出返回 500。
   version: "0.1.0"
 servers:
   - url: http://localhost:8000/api
@@ -31,6 +32,30 @@ paths:
       responses:
         "200":
           description: OK
+
+  /version:
+    get:
+      summary: 服务版本与运行模式
+      operationId: serviceVersion
+      security: []
+      responses:
+        "200":
+          description: 编译期版本信息
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, key, data]
+                properties:
+                  code: { type: integer, example: 200 }
+                  key: { type: string, example: "Service: Version" }
+                  data:
+                    type: object
+                    required: [version, type, mode]
+                    properties:
+                      version: { type: string, example: "0.1.0" }
+                      type: { type: string, example: watchman }
+                      mode: { type: string, enum: [normal, individual], example: normal }
 
   # ====== System ======
   /reload:
@@ -532,7 +557,7 @@ paths:
   /subsystem_call/{subsystem_name}:
     post:
       summary: 调用子系统
-      description: 将请求代理转发到已注册的子系统
+      description: 将请求代理转发到已注册的子系统。代理按 operation 映射 HTTP 方法：query/get/list/inspect/check 使用 GET 并将 data 字段转为查询参数，update 使用 PATCH，delete 使用 DELETE，其他操作使用 POST。
       operationId: callSubsystem
       security:
         - bearerAuth: []

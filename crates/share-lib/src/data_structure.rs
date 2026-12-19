@@ -2,6 +2,30 @@ use crate::{log_error, log_info, log_trace, log_warn};
 use log::{error, info, trace, warn};
 use serde::{Deserialize, Serialize};
 
+/// 服务编译期版本、类型与运行模式的 HTTP 响应数据。
+#[derive(Serialize, Debug)]
+pub struct ServiceVersion {
+    pub version: &'static str,
+    #[serde(rename = "type")]
+    pub service_type: &'static str,
+    pub mode: &'static str,
+}
+
+impl ServiceVersion {
+    /// 由编译期常量构造版本响应。
+    pub const fn new(
+        version: &'static str,
+        service_type: &'static str,
+        mode: &'static str,
+    ) -> Self {
+        Self {
+            version,
+            service_type,
+            mode,
+        }
+    }
+}
+
 // Self maintance report message - OK
 #[derive(Deserialize, Serialize, Debug)]
 pub struct MailManOk<'a, T> {

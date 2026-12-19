@@ -66,6 +66,14 @@ All endpoints are prefixed with `/api`.
 | :------: | :---------------: | :--------------------------------- | :----------------- |
 |    /     |   `POST`/`GET`    | Returns the raw string `hi hello!` | Service health API |
 
+### /version
+
+| Resource | Supported Methods | Purpose | Notes |
+| :------: | :---------------: | :------ | :---- |
+| / | `GET` | Return `MailManOk` with `{version, type, mode}` in `data` | Public; type `watchman`, mode `normal` |
+
+The compile-time version comes from this crate's `package.version`.
+
 ### /reload
 
 | Resource | Supported Methods | Purpose            | Notes                                   |
@@ -124,7 +132,7 @@ Subsystem permissions directly use `access_table.subsys_id = subsystem_table.id`
 
 |     Resource      | Supported Methods | Purpose                             | Notes                                                                                   |
 | :---------------: | :---------------: | :---------------------------------- | :-------------------------------------------------------------------------------------- |
-| /{subsystem_name} |      `POST`       | Invoke a subsystem service via JSON | If the subsystem does not return JSON, the response is wrapped as `{"data":"any data"}` |
+| /{subsystem_name} |      `POST`       | Invoke a subsystem service via JSON | query/get/list/inspect/check are forwarded as GET, update as PATCH, delete as DELETE, and all other operations as POST |
 
 ## Database Schema
 
@@ -205,22 +213,6 @@ allowed_origin_list = [
 ]
 # JWT secret
 secret_key_path = "key/jwt_secret.key"
-# Auth & permit bypass lists
-authenticate_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/auth/login",
-    "/api/auth/signup",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
-permit_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
-
 # Database
 [db_config]
 db_str = "postgres://postgres:password@localhost:5432/watch_man"

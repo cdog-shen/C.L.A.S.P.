@@ -6,6 +6,8 @@
 
 本子系统已接入 share-lib 统一鉴权中间件 (`UserAuth`): 请求可携带 `Authorization: Bearer <用户JWT>` (回源 watchman 鉴权) 或子系统 UUID (watchman 转发旧链路) 通过认证.
 
+`POST /api/hey`、`POST /api/manage/refresh_master`（非 individual 构建）和 `GET /api/version` 为公开路由。版本接口返回 `MailManOk`，`data` 包含 `{version, type, mode}`，类型为 `file-agent`，版本由本 crate 的 `package.version` 在编译期确定。
+
 ## 数据库结构
 
 执行器不直接连接到数据库。
@@ -32,7 +34,6 @@ master_addr = "127.0.0.1"
 master_port = 8000
 workers = 8
 allowed_origin_list = ["http://localhost:3000", "http://127.0.0.1:3000"]
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
 root = "./"
 file_size_limit = 0
 

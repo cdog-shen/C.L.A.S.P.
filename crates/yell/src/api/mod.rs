@@ -8,3 +8,4 @@ pub mod record_manage;
 #[cfg(not(feature = "individual"))]
 pub mod system_manage;
 pub mod template_manage;
+pub mod version;

@@ -119,7 +119,7 @@ pub struct UserOutputStream {
 
 `*.template.toml` 中的配置键必须使用 snake_case，如
 `crates/watchman/watchman.template.toml` 中的 `log_path`、`listen_addr`、
-`listen_port`、`authenticate_bypass`。分组使用 `[xxx_config]` 形式
+`listen_port`、`allowed_origin_list`。分组使用 `[xxx_config]` 形式
 （`[server_config]`、`[db_config]`）。新增配置键禁止用 kebab-case 或驼峰。
 
 ✅

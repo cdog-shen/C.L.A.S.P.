@@ -6,4 +6,5 @@ pub mod group_manage;
 pub mod hey_hi_hello;
 pub mod subsys_manage;
 pub mod system_manage;
+pub mod version;
 pub mod webhook_manage;

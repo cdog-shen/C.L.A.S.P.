@@ -3,7 +3,7 @@ info:
   title: yell API
   description: >
     通知服务 — 模板管理、收件人别名（alias）与多渠道（smtp / bark / gotify /
-    teams_hook / webhook）消息推送。除 GET/POST /api/hey 与
+    teams_hook / webhook）消息推送。除 GET/POST /api/hey、GET /api/version 与
     POST /api/manage/refresh_master 外，所有端点均需认证。
   version: "0.1.0"
 
@@ -11,7 +11,7 @@ servers:
   - url: http://localhost:9005
     description: 本地开发环境
 
-# 认证：除 /api/hey 与 /api/manage/refresh_master 外均需携带
+# 认证：除 /api/hey、/api/version 与 /api/manage/refresh_master 外均需携带
 #   Authorization: Bearer <用户JWT>（回源 watchman 鉴权）或 uuid <subsys_uuid>（旧链路）
 # 见 crates/share-lib/src/middleware/user_auth.rs；失败返回 401。
 security:
@@ -42,6 +42,31 @@ paths:
               schema:
                 type: string
                 example: "hi hello! -from yell"
+
+  # ==================== 版本信息（公开） ====================
+  /api/version:
+    get:
+      summary: 服务版本与运行模式
+      operationId: serviceVersion
+      security: []
+      responses:
+        "200":
+          description: 编译期版本信息
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, key, data]
+                properties:
+                  code: { type: integer, example: 200 }
+                  key: { type: string, example: "Service: Version" }
+                  data:
+                    type: object
+                    required: [version, type, mode]
+                    properties:
+                      version: { type: string, example: "0.1.0" }
+                      type: { type: string, example: yell }
+                      mode: { type: string, enum: [normal, individual] }
 
   # ==================== 系统管理 ====================
   /api/manage/refresh_master:

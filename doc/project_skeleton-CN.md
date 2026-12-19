@@ -127,7 +127,7 @@ Diesel 表定义集中在 `model/schema.rs`（diesel CLI 生成），禁止手�
 
 - **DB 原子操作**：归各 crate 的 `model/`（见上一节），每张表一个文件，承接 diesel 查询/更新。
 - **非 DB 原子操作**（HTTP 外呼、消息队列、进程派生等）：统一收敛在 `share-lib` 的 `infrastructure` 模块（`crates/share-lib/src/infrastructure/`），各 crate 按需通过 feature 引入：
-  - `share_lib::infrastructure::http_client` — 基于 ureq 的同步 HTTP 原子操作（`get` / `delete` / `post_json` / `put_json`），feature `http`；
+  - `share_lib::infrastructure::http_client` — 基于 ureq 的同步 HTTP 原子操作（`get` / `delete` / `post_json` / `put_json` / `patch_json` / `delete_json`），feature `http`；
   - `share_lib::infrastructure::mq_client` — 基于 lapin 的异步 MQ 原子操作（`connect` / `declare_quorum_queue` / `publish_json`），feature `mq`；消费端的消费循环与业务强相关，继续留在各 crate；
   - `share_lib::infrastructure::process_runner` — 基于 std::process 的同步进程执行（`run` 返回 `ProcessOutput { stdout, stderr, exit_code }`），无 feature 门控，常驻可用。
 - **crate 特有的原子操作**：若某原子操作只有一个 crate 使用且与其他 crate 无复用前景，统一放在本 crate 的 `infra/` 模块（如 `crates/file-agent/src/infra/file_op.rs` 的文件系统原语、`crates/jc-worker/src/infra/report.rs` 的 JSON-RPC 回报、`crates/jc-worker/src/infra/mq_consumer.rs` 的 MQ 消费循环）。
@@ -141,10 +141,10 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
 - **鉴权 middleware**：属三层之外的横切层，不得承载业务编排。子系统鉴权中间件已统一收敛进
   share-lib，唯一来源为 `crates/share-lib/src/middleware/user_auth.rs`（`UserAuth`/`UserAuthConfig`，
   feature `web` + `http`），语义如下：
-  - **配置来源**：share-lib 不持有各 crate 的 `GLOBAL_CONFIG`，由调用方在 `main.rs`（或 yell 的 `config/app.rs`）
+  - **配置来源与公开路由**：share-lib 不持有各 crate 的 `GLOBAL_CONFIG`，由调用方在 `config/app.rs`
     构造 `UserAuthConfig` 时注入——`master_addr`/`master_port`（回源地址，复用
-    refresh_master 同款配置，individual 模式下字段裁掉）、本机 `subsys_uuid`、
-    `authenticate_bypass` 白名单（path 前缀命中即放行，连同 OPTIONS 预检）；
+    refresh_master 同款配置，individual 模式下字段裁掉）与本机 `subsys_uuid`；公开端点直接注册在
+    中间件外，中间件仅额外放行 OPTIONS 预检；
   - **Bearer/uuid 双分支**（按 `Authorization` header scheme，大小写不敏感）：
     `Bearer <jwt>` 为用户直连新链路——向 watchman `POST /api/auth/verify` 回源鉴权
     （回源自证携带本机 uuid），401/403 原样映射，网络失败/超时及其余非 2xx 按 503，
@@ -160,9 +160,9 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
 
 ## 固定件
 
-以下两个端点每个 HTTP 服务 crate 都必须具备：
+以下三个端点每个 HTTP 服务 crate 都必须具备：
 
-1. **健康检查** `api/hey_hi_hello.rs`：`GET /api/hey` 返回 `"hi hello!"`。
+1. **健康检查** `api/hey_hi_hello.rs`：`GET /api/hey` 返回 `"hi hello!"`，公开路由注册在鉴权中间件外。
 
    ```rust
    // crates/watchman/src/api/hey_hi_hello.rs
@@ -171,7 +171,9 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
    }
    ```
 
-2. **热重载** `api/system_manage.rs`：`POST /api/reload` 调用 `GLOBAL_CONFIG.write().unwrap().reload()`，错误经 `MailManErrResponser::mapping_from_mme` 转响应。参考 `crates/watchman/src/api/system_manage.rs`。
+2. **版本信息** `api/version.rs`：`GET /api/version` 公开返回 `MailManOk`，其 `data` 包含 `{version, type, mode}`。`version` 使用本 crate 的 `env!("CARGO_PKG_VERSION")`，各 HTTP 服务在自己的 `Cargo.toml` 独立维护 `package.version`；`mode` 在编译期固定为 `normal` 或 `individual`。
+
+3. **热重载** `api/system_manage.rs`：`POST /api/reload` 调用 `GLOBAL_CONFIG.write().unwrap().reload()`，错误经 `MailManErrResponser::mapping_from_mme` 转响应。参考 `crates/watchman/src/api/system_manage.rs`。
 
 ## 变体
 
@@ -196,7 +198,7 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
 - [ ] `build/compose.yaml` 注册服务、分配端口（现有段位：8000 watchman，9001–9006 依次 cmdb-diesel-orm / cloud-api / jc-commander / file-agent / yell / cmdb-sqlx-dyn）并配 healthcheck；
 - [ ] 提供 `<name>.template.toml` 配置模板；
 - [ ] 提供 `README.md` 与 `Readme_ZH-CN.md` 双语说明；
-- [ ] 按本文第二节复制五层骨架（无数据库/无 HTTP 的按第四节变体裁剪），并实现 `/api/hey` 与 `/api/reload` 固定件。
+- [ ] 按本文第二节复制五层骨架（无数据库/无 HTTP 的按第四节变体裁剪），并实现 `/api/hey`、`/api/version` 与 `/api/reload` 固定件；HTTP 服务在自己的 `Cargo.toml` 维护初始 `package.version`。
 
 ## 现状与例外
 
@@ -204,4 +206,4 @@ middleware、调度器等组件横切在 `api` → `service` → `model` 三层�
 - `/api/hey` 在 watchman、cmdb-sqlx-dyn 与 yell 同时注册 GET 和 POST，其余 HTTP crate 只注册 POST；跨服务调用方应使用 POST 以保证兼容。
 - `yell` 历史上曾长期漏登记进 build 脚本与 Compose。当前 build 脚本已包含 `yell`，`build/compose.yaml` 也已注册 `yell` 服务，`README.md` / `Readme_ZH-CN.md` 双语说明亦已补齐，该历史遗漏已闭环。
 - 各子系统 crate 的本地 `middleware/auth_middleware.rs` 已删除并接入 share-lib 统一鉴权中间件（`crates/share-lib/src/middleware/user_auth.rs`）；仅 `config/server.rs` 仍按 crate 分化（依赖自身 model/配置），属有意的非公共代码，不纳入 share-lib。
-- `refresh_master` 路由已统一为 `/api/manage/refresh_master`（cloud-api / jc-commander 由 `/api/refresh_master` 迁来）；各 crate 的 `authenticate_bypass` 白名单按该路由配置。该路由与同组的 `register_help`（GET，需鉴权，返回注册用预填 JSON）在 `individual` 模式下经 cfg 门控一并裁掉。
+- `refresh_master` 路由已统一为 `/api/manage/refresh_master`（cloud-api / jc-commander 由 `/api/refresh_master` 迁来），作为公开路由注册在 UserAuth 外；`register_help`（GET，需鉴权，返回注册用预填 JSON）位于受保护 scope。两个路由在 `individual` 模式下均经 cfg 门控裁掉。

@@ -4,3 +4,4 @@ pub mod hey_hi_hello;
 #[cfg(not(feature = "individual"))]
 pub mod system_manage;
 pub mod table_manage;
+pub mod version;

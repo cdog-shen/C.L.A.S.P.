@@ -26,16 +26,15 @@ records persisted in PostgreSQL.
 
 ## APIs
 
-All endpoints are prefixed with `/api`. All scopes are wrapped by the shared
+All endpoints are prefixed with `/api`. Business scopes are wrapped by the shared
 `UserAuth` middleware (`share-lib`), which accepts either
 `Authorization: Bearer <user JWT>` (verified against watchman) or
-`uuid <subsys_uuid>` (legacy watchman-forwarded path). Only `/hey` and
-`/manage/refresh_master` are whitelisted via `authenticate_bypass`;
-`/manage/register_help` requires auth because its response carries the
-subsystem UUID credential.
+`uuid <subsys_uuid>` (legacy watchman-forwarded path). `/hey`, `/version`, and
+`/manage/refresh_master` are registered as public routes; `/manage/register_help`
+requires auth because its response carries the subsystem UUID credential.
 
-All success responses are wrapped in `MailManOk` (`{code, key, data}`),
-including the query-style GET endpoints (`/template/get`, `/template/help`,
+Except for health checks, success responses are wrapped in `MailManOk` (`{code, key, data}`).
+Version information places `{version, type, mode}` in `data`. This includes the query-style GET endpoints (`/template/get`, `/template/help`,
 `/record/get`, `/channel/get`, `/alias/get`), whose payload sits in `data`.
 
 ### /hey
@@ -43,6 +42,12 @@ including the query-style GET endpoints (`/template/get`, `/template/help`,
 | Resource | Supported Methods | Purpose | Notes |
 | :------: | :---------------: | :------ | :---- |
 |    /     |    `GET` `POST`   | Health check | Public, no auth required |
+
+### /version
+
+| Resource | Supported Methods | Purpose | Notes |
+| :------: | :---------------: | :------ | :---- |
+| / | `GET` | Compile-time version, service type, and run mode | Public, no auth required |
 
 ### /manage
 
@@ -171,9 +176,8 @@ uuid = "550e8400-e29b-41d4-a716-446655440000"
 register_name = "yell"
 master_addr = "127.0.0.1"
 master_port = 8000
-# CORS & auth bypass
+# CORS
 allowed_origin_list = ["http://localhost:3000", "http://127.0.0.1:3000"]
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
 
 # Database
 [db_config]

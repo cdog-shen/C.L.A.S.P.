@@ -45,8 +45,6 @@ pub struct UserAuthConfig {
     pub subsys_name: String,
     /// 本机子系统 uuid（旧链路校验 + 回源自证）
     pub subsys_uuid: String,
-    /// 认证白名单：path 前缀命中即放行
-    pub authenticate_bypass: Vec<String>,
 }
 
 /// 把 MailManErr 按 code 映射为 HTTP 错误响应（中间件短路返回用）
@@ -123,13 +121,8 @@ where
         let svc = self.service.clone();
         let config = self.config.clone();
 
-        // 1. OPTIONS 与白名单前缀直接放行
-        let bypassed = *req.method() == Method::OPTIONS
-            || config
-                .authenticate_bypass
-                .iter()
-                .any(|prefix| req.path().starts_with(prefix));
-        if bypassed {
+        // 1. OPTIONS 预检直接放行
+        if *req.method() == Method::OPTIONS {
             return Box::pin(async move {
                 svc.call(req).await.map(ServiceResponse::map_into_left_body)
             });

@@ -20,19 +20,6 @@ HTTP 方法、报错串等技术名词保持英文原文，不做翻译。
 let rendered = template.render(&variables);
 ```
 
-✅ 存量英文注释在改动时顺手翻译（示例为 `crates/watchman/src/middleware/auth_middleware.rs`
-中的既有注释，翻译后即符合规约）：
-
-```rust
-// 白名单
-let bypass = GLOBAL_CONFIG
-    .read()
-    .unwrap()
-    .authenticate_bypass
-    .iter()
-    .any(|p| req.path().starts_with(p));
-```
-
 ## 2. doc comment（`///`）用于公开 API
 
 公开的模块、结构体、trait、函数必须写 `///` doc comment，内容覆盖契约而非实现：做什么、
@@ -104,17 +91,10 @@ pub fn get_user_by_username(...)
 任何以注释形式保留的代码（常量、函数、配置项、调试日志）禁止提交入库。需要找回时查
 git 历史，git 历史即档案。调试用的 `log_debug!` 要么删除，要么保留为正式日志并控制好级别。
 
-❌ 注释掉的常量（`crates/watchman/src/middleware/auth_middleware.rs` 顶部现状，规约是删除——
-绕过清单已迁移到配置文件的 `authenticate_bypass` / `permit_bypass`）：
+❌ 注释掉的常量与调试开关（规约是删除，需要时从 git 历史找回）：
 
 ```rust
-// const AUTHENTICATE_BYPASS: [&str; 5] = [
-//     "/api/auth/signup",
-//     "/api/auth/login",
-//     "/webhook",
-//     "/api/hey",
-//     "/api/reload",
-// ];
+// const DEBUG: bool = true;
 ```
 
 ❌ 注释掉的调试日志与中间件注册（`crates/watchman/src/middleware/auth_middleware.rs` 中的
@@ -155,11 +135,8 @@ git 历史，git 历史即档案。调试用的 `log_debug!` 要么删除，要�
   为中文；`crates/watchman/src/middleware/auth_middleware.rs` 单文件内即中英并存（老
   `Authentication` 段英文、新 `JwtAuth`/`PermissionCheck` 段中文）。按本规范第 1 条渐进收敛，
   不做一次性全量翻译。
-- **注释掉的死代码存量较多**。除上文列举的 `auth_middleware.rs` 与 `main.rs` 外，各 crate
-  的 `middleware/auth_middleware.rs` 是从 watchman 复制分化的，同样带着注释掉的
-  `AUTHENTICATE_BYPASS`/`PERMIT_BYPASS` 与 `log_debug!`。历史原因是早期通过注释开关调试
-  与鉴权绕过；现在绕过清单走配置文件、日志走 `log_level`，注释代码已失去用途，改动到
-  对应文件时顺手删除。
+- **注释掉的死代码存量较多**。早期曾通过注释开关调试与鉴权绕过；现在公开端点通过路由
+  挂载位置明确表达，日志由 `log_level` 控制，注释代码已失去用途，改动到对应文件时顺手删除。
 - **复述式注释存量**。`crates/watchman/src/model/` 下多个文件存在 `// query implement` /
   `// update implement` 式注释，属第 3 条的反面教材，随改动顺手清理。
 - **TODO 普遍缺上下文**。`crates/yell/src/service/notification_router.rs` 的两处 TODO 均未关联

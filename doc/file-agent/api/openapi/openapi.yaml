@@ -20,6 +20,30 @@ paths:
               schema:
                 type: string
 
+  /version:
+    get:
+      summary: 服务版本与运行模式
+      operationId: serviceVersion
+      security: []
+      responses:
+        "200":
+          description: 编译期版本信息
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, key, data]
+                properties:
+                  code: { type: integer, example: 200 }
+                  key: { type: string, example: "Service: Version" }
+                  data:
+                    type: object
+                    required: [version, type, mode]
+                    properties:
+                      version: { type: string, example: "0.1.0" }
+                      type: { type: string, example: file-agent }
+                      mode: { type: string, enum: [normal, individual] }
+
   /manage/refresh_master:
     post:
       summary: 刷新主节点注册

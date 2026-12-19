@@ -161,8 +161,9 @@ Content-Type: application/json
 
 ## 系统接口
 
-- `GET|POST /api/hey`：存活探针，模板白名单按 `/api/hey` 前缀放行。
-- `GET /api/hey/db`：数据库就绪探针，同样被上述前缀白名单覆盖；成功返回 200，PostgreSQL 不可用时返回通用 503。
+- `GET|POST /api/hey`：公开存活探针，直接注册在 UserAuth 外。
+- `GET /api/hey/db`：公开数据库就绪探针；成功返回 200，PostgreSQL 不可用时返回通用 503。
+- `GET /api/version`：公开返回 `MailManOk`，`data` 包含 `{version, type, mode}`；版本在编译期来自本 crate 的 `package.version`。
 - `POST /api/reload`：重载 `cmdb_sqlx_dyn.toml`，需要鉴权。
 - `POST /api/manage/refresh_master`：刷新 watchman 注册，`individual` 构建不包含此接口。
 - `GET /api/manage/register_help`：生成 watchman 注册输入，`individual` 构建不包含此接口，需要鉴权。

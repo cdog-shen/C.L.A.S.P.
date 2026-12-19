@@ -24,20 +24,6 @@ code, translate its surrounding comments into Chinese as part of that change.
 let rendered = template.render(&variables);
 ```
 
-✅ Existing English comments are translated when touched (the example below is an existing
-comment in `crates/watchman/src/middleware/auth_middleware.rs`; once translated it
-complies with the rule):
-
-```rust
-// 白名单
-let bypass = GLOBAL_CONFIG
-    .read()
-    .unwrap()
-    .authenticate_bypass
-    .iter()
-    .any(|p| req.path().starts_with(p));
-```
-
 ## 2. Doc Comments (`///`) for Public APIs
 
 Public modules, structs, traits, and functions must carry `///` doc comments describing
@@ -117,18 +103,11 @@ debug logging) is forbidden. Use git history to recover anything — git history
 archive. A debug `log_debug!` must either be removed or kept as a real log statement
 with a properly controlled level.
 
-❌ Commented-out constants (current state at the top of
-`crates/watchman/src/middleware/auth_middleware.rs`; the rule is to delete — the bypass
-list has moved to the configuration file as `authenticate_bypass` / `permit_bypass`):
+❌ Commented-out constants and debug switches (the rule is to delete them and recover
+them from git history when needed):
 
 ```rust
-// const AUTHENTICATE_BYPASS: [&str; 5] = [
-//     "/api/auth/signup",
-//     "/api/auth/login",
-//     "/webhook",
-//     "/api/hey",
-//     "/api/reload",
-// ];
+// const DEBUG: bool = true;
 ```
 
 ❌ Commented-out debug logging and middleware registration (`// log_debug!("Parsing
@@ -176,14 +155,10 @@ imitate):
   old `Authentication` section in English, the newer `JwtAuth`/`PermissionCheck`
   sections in Chinese). Converge gradually per rule 1; do not do a one-off wholesale
   translation.
-- **A large stock of commented-out dead code.** Beyond the `auth_middleware.rs` and
-  `main.rs` examples above, each crate's `middleware/auth_middleware.rs` was copied and
-  diverged from watchman's and carries the same commented-out
-  `AUTHENTICATE_BYPASS`/`PERMIT_BYPASS` and `log_debug!` lines. The historical reason is
-  that debugging and auth bypass were toggled by commenting in the early days; now the
-  bypass list lives in the configuration file and logging is governed by `log_level`, so
-  the commented code no longer serves a purpose. Delete it when touching the
-  corresponding file.
+- **A large stock of commented-out dead code.** Early code toggled debugging and auth
+  exemptions through comments. Public endpoints are now expressed explicitly through
+  route registration, logging is governed by `log_level`, and commented-out code serves
+  no purpose. Delete it when touching the corresponding file.
 - **Stock of restating comments.** Several files under `crates/watchman/src/model/`
   contain `// query implement` / `// update implement` style comments; they are the
   counterexample for rule 3 and are cleaned up opportunistically as code is touched.

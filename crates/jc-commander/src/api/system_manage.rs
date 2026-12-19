@@ -27,7 +27,7 @@ pub async fn refresh_master() -> Result<HttpResponse, MailManErrResponser> {
 
 // 返回一份按 watchman 子系统注册接口（POST /api/subsystem_control/new_subsystem）
 // 所需字段预填好的 JSON，供运维部署时直接拿去注册。
-// 响应包含 subsys_uuid（注册 token），必须过 UserAuth 鉴权，不得加入 authenticate_bypass。
+// 响应包含 subsys_uuid（注册 token），必须过 UserAuth 鉴权。
 pub async fn register_help() -> Result<HttpResponse, MailManErrResponser> {
     let (register_name, listen_addr, listen_port, subsys_uuid) = {
         let config = server::GLOBAL_CONFIG.read().unwrap();

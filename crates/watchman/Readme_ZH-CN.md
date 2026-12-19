@@ -63,6 +63,14 @@ DATABASE_URL="postgres://postgres:password@localhost:5432/watch_man" \
 | :---: | :----------: | :-------------------------- | :----------- |
 |   /   | `POST`/`GET` | 返回 `hi hello!` 原始字符串 | 服务测试 API |
 
+### /version
+
+| 资源 | 支持的方法 | 功能 | 备注 |
+| :--: | :--------: | :--- | :--- |
+| / | `GET` | 返回 `MailManOk`，`data` 包含 `{version, type, mode}` | 公开接口；类型为 `watchman`，模式为 `normal` |
+
+版本由本 crate 的 `package.version` 在编译期确定。
+
 ### /reload
 
 | 资源  | 支持的方法 | 功能             | 备注                         |
@@ -121,7 +129,7 @@ Watchman 管理 API 使用独立的 `WatchmanPermissionCheck`：通过本地 JWT
 
 |       资源        | 支持的方法 | 功能                     | 备注                                                         |
 | :---------------: | :--------: | :----------------------- | :----------------------------------------------------------- |
-| /{subsystem_name} |   `POST`   | 使用 JSON 调用子系统服务 | 如果返回的不是 JSON, 它将被 JSON 化为 `{"data":"any data" }` |
+| /{subsystem_name} |   `POST`   | 使用 JSON 调用子系统服务 | query/get/list/inspect/check 转发为 GET，update 为 PATCH，delete 为 DELETE，其余为 POST |
 
 ## 数据库结构
 
@@ -199,22 +207,6 @@ workers = 2
 allowed_origin_list = ["http://localhost:3000", "http://127.0.0.1:3000"]
 # JWT secret
 secret_key_path = "key/jwt_secret.key"
-# 认证和鉴权白名单
-authenticate_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/auth/login",
-    "/api/auth/signup",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
-permit_bypass = [
-    "/api/hey",
-    "/webhook",
-    "/api/subsystem_control/all_subsystem",
-    "/api/subsystem_control/update_subsystem",
-]
-
 # 数据库配置
 [db_config]
 db_str = "postgres://postgres:password@localhost:5432/watch_man"

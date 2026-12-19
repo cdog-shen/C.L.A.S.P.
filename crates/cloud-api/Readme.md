@@ -2,6 +2,8 @@
 
 The Cloud API service is responsible for managing cloud resources and providing APIs for other services.
 
+Public endpoints include `POST /api/hey`, `POST /api/manage/refresh_master` (non-individual builds), and `GET /api/version`. The version endpoint returns `MailManOk` with `{version, type, mode}` in `data` and type `cloud-api`; its compile-time version comes from this crate's `package.version`.
+
 ## Dependence
 
 - std dependencies
@@ -55,7 +57,6 @@ clear_log = "True"
 master_addr = "127.0.0.1"
 master_port = 8000
 register_name = "cloud-api"
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
 python_path = "/opt/miniconda3/envs/cloud_api/bin/python"
 script_dir = "scripts"
 

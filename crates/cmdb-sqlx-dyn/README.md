@@ -161,8 +161,9 @@ Dynamic SQL schemas, table names, column names, and types come only from model m
 
 ## System endpoints
 
-- `GET|POST /api/hey`: liveness probe, allowed by the template's `/api/hey` prefix bypass.
-- `GET /api/hey/db`: database readiness probe, covered by the same prefix bypass; returns 200 on success and a generic 503 when PostgreSQL is unavailable.
+- `GET|POST /api/hey`: public liveness probe registered outside UserAuth.
+- `GET /api/hey/db`: public database readiness probe; returns 200 on success and a generic 503 when PostgreSQL is unavailable.
+- `GET /api/version`: publicly returns `MailManOk` with `{version, type, mode}` in `data`; the compile-time version comes from this crate's `package.version`.
 - `POST /api/reload`: reload `cmdb_sqlx_dyn.toml`; requires authentication.
 - `POST /api/manage/refresh_master`: refresh watchman registration; excluded from `individual` builds.
 - `GET /api/manage/register_help`: return watchman registration input; excluded from `individual` builds and requires authentication.

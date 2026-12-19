@@ -1,14 +1,21 @@
 ### vars
 @baseurl = http://localhost:8000/api
-@token = bearer xxx
+@token = Bearer xxx
 
-### call test
-POST {{baseurl}}/subsystem_call/test HTTP/1.1
+### query CMDB records through the legacy proxy
+POST {{baseurl}}/subsystem_call/cmdb-sqlx-dyn HTTP/1.1
 Authorization: {{token}}
 Content-Type: application/json
 
 {
-    "target": "",
-    "operation": "",
-    "data": {}
+    "target": "table",
+    "operation": "query",
+    "data": {
+        "table": "asset_table",
+        "query": {}
+    }
 }
+
+### legacy proxy method mapping:
+### query/get/list/inspect/check -> GET (data fields become query parameters)
+### update -> PATCH, delete -> DELETE, other operations -> POST

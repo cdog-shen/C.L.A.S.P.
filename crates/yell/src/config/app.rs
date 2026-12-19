@@ -18,7 +18,6 @@ fn user_auth() -> UserAuth {
         #[cfg(not(feature = "individual"))]
         subsys_name: config.register_name.clone(),
         subsys_uuid: config.subsys_uuid.clone(),
-        authenticate_bypass: config.authenticate_bypass.clone(),
     })
 }
 
@@ -28,7 +27,7 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
     log_info!("Configuring routes...");
 
     // System management APIs（individual 模式下无 master，主关注册端点编译期裁掉）
-    // register_help 响应含 subsys_uuid（子系统凭证），必须过 UserAuth 鉴权，不得进白名单
+    // register_help 响应含 subsys_uuid（子系统凭证），必须过 UserAuth 鉴权
     #[cfg(not(feature = "individual"))]
     cfg.service(web::scope("/api/manage")
         .service(web::resource("/refresh_master").route(web::post().to(system_manage::refresh_master)))
@@ -40,6 +39,7 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             // Health check - public, no auth required
             .service(web::resource("/hey").route(web::get().to(hey_hi_hello::hey)))
             .service(web::resource("/hey").route(web::post().to(hey_hi_hello::hey)))
+            .service(web::resource("/version").route(web::get().to(version::get)))
             // Unified notification APIs
             .service(web::scope("/notify")
                 .service(web::resource("/template").route(web::post().to(notify::send_with_template)))

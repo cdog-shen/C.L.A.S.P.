@@ -22,13 +22,13 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 
 ## APIs
 
-所有 API 以 `/api` 范围开头. 所有 scope 都包裹了 share-lib 统一鉴权中间件
+所有 API 以 `/api` 范围开头. 业务 scope 包裹 share-lib 统一鉴权中间件
 (`UserAuth`), 支持 `Authorization: Bearer <用户JWT>` (回源 watchman 鉴权) 或
-`uuid <subsys_uuid>` (watchman 转发旧链路) 两种凭证. 仅 `/hey` 与
-`/manage/refresh_master` 经 `authenticate_bypass` 白名单放行;
-`/manage/register_help` 需认证, 因为其响应携带 subsys_uuid 子系统凭证.
+`uuid <subsys_uuid>` (watchman 转发旧链路) 两种凭证. `/hey`、`/version` 与
+`/manage/refresh_master` 直接注册为公开路由; `/manage/register_help` 需认证,
+因为其响应携带 subsys_uuid 子系统凭证.
 
-所有成功响应均以 `MailManOk` (`{code, key, data}`) 包装返回, 包括查询类 GET
+除健康检查外，成功响应均以 `MailManOk` (`{code, key, data}`) 包装返回；版本信息的 `{version, type, mode}` 位于 `data`。查询类 GET
 端点 (`/template/get`、`/template/help`、`/record/get`、`/channel/get`、`/alias/get`),
 其载荷位于 `data` 字段.
 
@@ -37,6 +37,12 @@ yell 是 C.L.A.S.P.（Composable Logic Automation with Scriptable Plugins）项�
 | 资源  | 支持的方法 | 功能     | 备注               |
 | :---: | :--------: | :------- | :----------------- |
 |   /   | `GET` `POST` | 健康检查 | 公开接口, 无需认证 |
+
+### /version
+
+| 资源 | 支持的方法 | 功能 | 备注 |
+| :--: | :--------: | :--- | :--- |
+| / | `GET` | 返回编译期版本、服务类型与运行模式 | 公开接口，无需认证 |
 
 ### /manage
 
@@ -159,9 +165,8 @@ uuid = "550e8400-e29b-41d4-a716-446655440000"
 register_name = "yell"
 master_addr = "127.0.0.1"
 master_port = 8000
-# CORS 与认证白名单
+# CORS
 allowed_origin_list = ["http://localhost:3000", "http://127.0.0.1:3000"]
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
 
 # 数据库配置
 [db_config]

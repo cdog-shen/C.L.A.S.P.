@@ -4,3 +4,4 @@ pub mod migration_manage;
 pub mod model_manage;
 pub mod system_manage;
 pub mod table_manage;
+pub mod version;

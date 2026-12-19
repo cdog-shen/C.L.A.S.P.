@@ -105,9 +105,6 @@ pub struct AllConfigs {
     // pub pri_key_path: String,
     pub secret_key_path: String,
 
-    pub authenticate_bypass: Vec<String>,
-    pub permit_bypass: Vec<String>,
-
     pub db_str: String,
     pub ldap: LdapConfig,
 }
@@ -136,9 +133,6 @@ impl AllConfigs {
             // pub_key_path: String::new(),
             // pri_key_path: String::new(),
             secret_key_path: String::new(),
-
-            authenticate_bypass: vec![],
-            permit_bypass: vec![],
 
             db_str: String::new(),
             ldap: LdapConfig::default(),
@@ -241,59 +235,6 @@ impl AllConfigs {
             .as_str()
             .expect("Config path server_config:secret_key_path (string) not found, Using Empty")
             .to_string();
-
-        self.authenticate_bypass = match &config["server_config"]["authenticate_bypass"] {
-            Value::Array(vec) => vec
-                .iter()
-                .filter_map(|item| item.as_str())
-                .map(|item| item.to_string())
-                .collect(),
-            _ => {
-                MailManErr::new(
-                    500,
-                    "Config Missing",
-                    Some("server_config:authenticate_bypass (Array[string]) not found, Using default".to_string()),
-                    0,
-                );
-                vec![
-                    "/api/hey".to_string(),
-                    "/webhook".to_string(),
-                    "/api/auth/login".to_string(),
-                    "/api/auth/signup".to_string(),
-                    "/api/subsystem_control/all_subsystem".to_string(),
-                    "/api/subsystem_control/update_subsystem".to_string(),
-                ]
-            }
-        };
-        self.permit_bypass = match &config["server_config"]["permit_bypass"] {
-            Value::Array(vec) => vec
-                .iter()
-                .filter_map(|item| item.as_str())
-                .map(|item| item.to_string())
-                .collect(),
-            _ => {
-                MailManErr::new(
-                    500,
-                    "Config Missing",
-                    Some(
-                        "server_config:permit_bypass (Array[string]) not found, Using default"
-                            .to_string(),
-                    ),
-                    0,
-                );
-                vec![
-                    "/webhook".to_string(),
-                    "/api/hey".to_string(),
-                    "/api/auth/login".to_string(),
-                    "/api/auth/signup".to_string(),
-                    // 回源鉴权端点自身跳过权限判定（JWT 仍须验）：
-                    // 按子系统 ID 与 body 里的 method 判定
-                    "/api/auth/verify".to_string(),
-                    "/api/subsystem_control/all_subsystem".to_string(),
-                    "/api/subsystem_control/update_subsystem".to_string(),
-                ]
-            }
-        };
 
         self.db_str = config["db_config"]["db_str"]
             .as_str()

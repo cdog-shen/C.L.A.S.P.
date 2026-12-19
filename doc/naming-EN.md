@@ -129,7 +129,7 @@ starting a parallel scheme such as `ResponseOk` or `ApiResult` is forbidden.
 ## Config Key Naming
 
 Config keys in `*.template.toml` must use snake_case, e.g. `log_path`,
-`listen_addr`, `listen_port`, `authenticate_bypass` in
+`listen_addr`, `listen_port`, `allowed_origin_list` in
 `crates/watchman/watchman.template.toml`. Sections use the `[xxx_config]`
 form (`[server_config]`, `[db_config]`). New config keys must not use
 kebab-case or camelCase.

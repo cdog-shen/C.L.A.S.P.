@@ -247,7 +247,28 @@ pub async fn call<'a>(
         ("Connection".to_string(), "close".to_string()),
     ];
 
-    match http_client::post_json(&url, &headers, &[], &subsys_params["data"]) {
+    let query = subsys_params["data"]
+        .as_object()
+        .map(|data| {
+            data.iter()
+                .map(|(key, value)| {
+                    let value = match value {
+                        serde_json::Value::String(text) => text.clone(),
+                        other => other.to_string(),
+                    };
+                    (key.clone(), value)
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let result = match operation {
+        "query" | "get" | "list" | "inspect" | "check" => http_client::get(&url, &headers, &query),
+        "update" => http_client::patch_json(&url, &headers, &[], &subsys_params["data"]),
+        "delete" => http_client::delete_json(&url, &headers, &[], &subsys_params["data"]),
+        _ => http_client::post_json(&url, &headers, &[], &subsys_params["data"]),
+    };
+
+    match result {
         Ok(resp_body) => Ok(MailManOk::new(
             200,
             "Service: Call Subsystem",

@@ -2,6 +2,8 @@
 
 Cloud API 服务负责管理云资源并为其他服务提供 API。
 
+公开接口包括 `POST /api/hey`、`POST /api/manage/refresh_master`（非 individual 构建）和 `GET /api/version`。版本接口返回 `MailManOk`，`data` 包含 `{version, type, mode}`，其中类型为 `cloud-api`，版本由本 crate 的 `package.version` 在编译期确定。
+
 ## 依赖
 
 - 标准依赖
@@ -55,7 +57,6 @@ clear_log = "True"
 master_addr = "127.0.0.1"
 master_port = 8000
 register_name = "cloud-api"
-authenticate_bypass = ["/api/hey", "/api/manage/refresh_master"]
 python_path = "/opt/miniconda3/envs/cloud_api/bin/python"
 script_dir = "scripts"
 

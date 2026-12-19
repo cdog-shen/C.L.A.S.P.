@@ -17,6 +17,11 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             .route(web::get().to(hey_hi_hello::hey))
             .route(web::post().to(hey_hi_hello::hey)),
     );
+    cfg.service(
+        web::resource("/api/auth/login")
+            .route(web::post().to(account_manage::login)),
+    );
+    cfg.service(web::resource("/api/version").route(web::get().to(version::get)));
 
     cfg.service(
         // API scope 统一完成 JWT 认证；管理资源与旧代理分别使用独立授权策略。
@@ -25,9 +30,8 @@ pub fn config_services(cfg: &mut web::ServiceConfig) {
             .service(web::resource("/reload")
                 .route(web::post().to(system_manage::reload_config))
                 .wrap(WatchmanPermissionCheck))
-            // Auth：登录、身份查询与子系统回源鉴权不做 Watchman 管理授权。
+            // Auth：身份查询与子系统回源鉴权不做 Watchman 管理授权。
             .service(web::scope("/auth")
-                .service(web::resource("/login").route(web::post().to(account_manage::login)))
                 .service(web::resource("/logout")
                     .route(web::post().to(account_manage::logout))
                     .wrap(WatchmanPermissionCheck))

@@ -46,7 +46,6 @@ pub async fn start(
                 master_port: config.master_port,
                 subsys_name: config.register_name.clone(),
                 subsys_uuid: config.node_id.clone(),
-                authenticate_bypass: Vec::new(),
             }))
             .service(web::resource("/api/manage/inspect").route(web::get().to(inspect)))
     })

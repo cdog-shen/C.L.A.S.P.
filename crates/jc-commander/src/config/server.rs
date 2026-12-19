@@ -31,8 +31,6 @@ pub struct AllConfigs {
     #[cfg(not(feature = "individual"))]
     pub master_port: u16,
 
-    pub authenticate_bypass: Vec<String>,
-
     pub db_str: String,
 
     pub mq_str: String,
@@ -68,8 +66,6 @@ impl AllConfigs {
             master_addr: String::new(),
             #[cfg(not(feature = "individual"))]
             master_port: 8000,
-
-            authenticate_bypass: vec![],
 
             db_str: String::new(),
 
@@ -195,26 +191,6 @@ impl AllConfigs {
                 .expect("Config path server_config:master_port (u16) not found")
                 as u16;
         }
-
-        self.authenticate_bypass = match &config["server_config"]["authenticate_bypass"] {
-            Value::Array(vec) => vec
-                .iter()
-                .filter_map(|item| item.as_str())
-                .map(|item| item.to_string())
-                .collect(),
-            _ => {
-                MailManErr::new(
-                    500,
-                    "Config Missing",
-                    Some("server_config:authenticate_bypass (Array[string]) not found, Using default".to_string()),
-                    0,
-                );
-                vec![
-                    "/api/hey".to_string(),
-                    "/api/manage/refresh_master".to_string(),
-                ]
-            }
-        };
 
         self.db_str = config["db_config"]["db_str"]
             .as_str()

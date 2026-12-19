@@ -48,7 +48,7 @@
 
 - 请求方身份：子系统将**用户的 JWT** 原样放入 `Authorization: Bearer <jwt>` header
   转发；端点挂在 `/api` scope 内，由 `JwtAuth` 中间件完成用户身份验证
-  （uid 注入 extensions）；该端点不挂载权限中间件，无需 `permit_bypass`
+  （uid 注入 extensions）；该端点不挂载权限中间件
 - 请求体：
 
 ```json
@@ -78,6 +78,8 @@
   `subsystem_table` 或 `access_table`，禁用或删除任何子系统都不会阻断管理 API。
 - **旧代理**：仅从 `/api/subsystem_call/{name}` 提取目标子系统名称并挂载
   `PermissionCheck`，不再做 path → service 匹配，也不再回退到 `watchman` 资源。
+  旧代理自身仍接收 POST，但转发时按 operation 映射：query/get/list/inspect/check
+  转为 GET 查询参数，update 转为 PATCH，delete 转为 DELETE，其他操作保持 POST。
 - **子系统权限粒度**：一条 `access_table` 记录通过 `subsys_id` 表示某用户组对某子系统的权限。
   用户属于多个组时取最高权限；2=读写，1=只读（仅 GET），0=无权限。
   POST/PUT/PATCH/DELETE 均要求读写权限。OPTIONS 仅用于 CORS 预检。
@@ -102,7 +104,7 @@
 
 中间件逻辑（`crates/share-lib/src/middleware/user_auth.rs`，新增）：
 
-1. OPTIONS 与 `authenticate_bypass` 白名单放行（沿用现有语义）
+1. OPTIONS 预检放行；探活、版本与非 individual 模式的 refresh_master 路由在中间件外注册
 2. 取 `Authorization` header：
    - `Bearer <jwt>`（新链路，用户直连）→ 将用户 JWT **原样**作为 Authorization
      转发给 watchman verify，body 携带 `{subsys_name, subsys_uuid, method}` 自证子系统身份；
@@ -226,5 +228,5 @@ cargo build -p cmdb-sqlx-dyn --features individual     # SQLx 独立模式：无
 - **file-agent 启用鉴权**：原先中间件整体注释（无鉴权裸奔），本次接入 share-lib
   中间件后启用，属设计内项的落实。
 - **refresh_master 路由统一**：cloud-api / jc-commander 已从 `/api/refresh_master`
-  迁至 `/api/manage/refresh_master`，与 cmdb / yell / file-agent 一致；各 crate 的
-  `authenticate_bypass` 白名单已按统一路由配置。
+  迁至 `/api/manage/refresh_master`，与 cmdb / yell / file-agent 一致；该公开路由注册在
+  UserAuth 外，同组的 register_help 仍在受保护 scope 内。

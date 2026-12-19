@@ -1,6 +1,29 @@
 openapi: 3.0.3
-info: { title: C.L.A.S.P. Job Center, version: 0.2.0 }
+info: { title: C.L.A.S.P. Job Center, version: 0.1.0 }
 paths:
+  /version:
+    get:
+      summary: 服务版本与运行模式
+      operationId: serviceVersion
+      security: []
+      responses:
+        '200':
+          description: 编译期版本信息
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, key, data]
+                properties:
+                  code: { type: integer, example: 200 }
+                  key: { type: string, example: 'Service: Version' }
+                  data:
+                    type: object
+                    required: [version, type, mode]
+                    properties:
+                      version: { type: string, example: '0.1.0' }
+                      type: { type: string, example: job-center }
+                      mode: { type: string, enum: [normal, individual] }
   /cron/get:
     get:
       parameters:
